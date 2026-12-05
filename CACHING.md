@@ -80,13 +80,13 @@ curl -I "https://cdn.yourdomain.com/path/to/image.jpg?w=700&h=400"
 
 ### Bypass cache for a specific request
 
-To bypass the cache for a specific request (e.g. to force a fresh resize), add a `version` query parameter with any value:
+To get a fresh image (e.g. the source image changed), add the `v` (version) query parameter with a new value:
 
 ```
-https://cdn.yourdomain.com/path/to/image.jpg?w=700&h=400&version=abc123
+https://cdn.yourdomain.com/path/to/image.jpg?w=700&h=400&v=abc123
 ```
 
-Since `version` changes the cache key, Cloudflare will treat it as a new uncached request.
+`v` changes the Cloudflare cache key **and** the CDN storage key: the CDN downloads the source again and generates a new variant. Any other unknown parameter would only change the Cloudflare cache key and the CDN would still serve its stored copy.
 
 ### Purge the cache
 

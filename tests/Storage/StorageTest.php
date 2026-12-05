@@ -67,6 +67,19 @@ class StorageTest extends TestCase
     }
 
     #[Test]
+    public function newVersionFetchesANewCopyOfTheOriginal(): void
+    {
+        $this->storage->save(static::TEST_ORIGINAL_PATH, 'stale_content');
+
+        $path = $this->storage->fetchFile($this->decoder->getImageUrl(), $this->decoder->getDomain(), version: '2');
+
+        static::assertNotSame(static::TEST_ORIGINAL_PATH, $path);
+        static::assertSame(static::TEST_DOMAIN . '/original/' . md5(static::TEST_BASE_URI . ':v=2') . '.jpg', $path);
+        static::assertNotSame('stale_content', $this->storage->read($path));
+        static::assertSame('stale_content', $this->storage->read(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
     public function cantFetchANotfoundImage(): void
     {
         $decoder = new UriDecoder('http://example.com/not-found.jpg');
