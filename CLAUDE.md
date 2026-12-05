@@ -32,7 +32,7 @@ make deploy-prod      # Deploy to production on AWS
 
 ## Architecture
 
-**Entry point:** `public/index.php` → bootstraps `Container` → calls `Cdn::handleRequest()`
+**Entry points:** on Lambda, `lambda.php` (Bref function runtime) boots `Container` once per process and returns `Http\LambdaHandler`, reused for every invocation (`BREF_LOOP_MAX`); `public/index.php` (PHP-FPM, local Docker) boots it per request. Both call `Cdn::handleRequest()`
 
 **Request flow:**
 1. `Cdn` validates the request (GET only, domain allowed by `SOURCES`)
@@ -104,7 +104,7 @@ In production, secrets are pulled from AWS SSM Parameter Store (see `serverless.
 
 ## Deployment
 
-Deployed to AWS Lambda (PHP 8.5 FPM, Bref framework) with:
+Deployed to AWS Lambda (PHP 8.5, Bref function runtime with `BREF_LOOP_MAX`) with:
 - 3008 MB memory (more CPU for ImageMagick), 28-second timeout
 - Imagick Lambda layer
 - Warm-up ping every 5 minutes via EventBridge

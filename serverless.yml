@@ -64,9 +64,11 @@ plugins:
 
 functions:
     main:
-        handler: public/index.php
+        # Bref function runtime: the PHP process, the container and the S3 connection are kept between invocations
+        # (up to BREF_LOOP_MAX, then the process is recycled). public/index.php is the PHP-FPM / local entry point.
+        handler: lambda.php
         description: 'CDN PHP'
-        runtime: php-85-fpm
+        runtime: php-85
         layers:
             - ${bref-extra:imagick-php-85}
         timeout: 28 # in seconds (API Gateway has a timeout of 29 seconds)
@@ -81,6 +83,7 @@ functions:
                 input:
                     warmer: true
         environment:
+            BREF_LOOP_MAX: 250
             FETCH_TIMEOUT: 10
             FETCH_MAX_SIZE: 52428800
             FORCE_TOKEN: ${param:force_token}
