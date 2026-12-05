@@ -11,8 +11,7 @@ params:
     prod:
         app_debug: 0
         log_level: info
-        allowed_domains: ${ssm:/cdn-php/prod/allowed-domains}
-        domains_aliases: ${ssm:/cdn-php/prod/domains-aliases}
+        sources: ${ssm:/cdn-php/prod/sources}
         s3_bucket: ${ssm:/cdn-php/prod/s3-bucket}
         s3_endpoint: ${ssm:/cdn-php/prod/s3-endpoint}
         s3_region: ${ssm:/cdn-php/prod/s3-region}
@@ -28,8 +27,7 @@ params:
     dev:
         app_debug: 1
         log_level: debug
-        allowed_domains: ${ssm:/cdn-php/dev/allowed-domains}
-        domains_aliases: ${ssm:/cdn-php/dev/domains-aliases}
+        sources: ${ssm:/cdn-php/dev/sources}
         s3_bucket: ${ssm:/cdn-php/dev/s3-bucket}
         s3_endpoint: ${ssm:/cdn-php/dev/s3-endpoint}
         s3_region: ${ssm:/cdn-php/dev/s3-region}
@@ -81,8 +79,7 @@ functions:
             CACHE_TTL: ${param:cache_ttl}
             STORAGE_DRIVER: ${param:storage_driver}
             S3_PATH_STYLE_ENDPOINT: 1
-            ALLOWED_DOMAINS: ${param:allowed_domains}
-            DOMAINS_ALIASES: ${param:domains_aliases}
+            SOURCES: ${param:sources}
             S3_BUCKET: ${param:s3_bucket}
             S3_ENDPOINT: ${param:s3_endpoint}
             S3_REGION: ${param:s3_region}
