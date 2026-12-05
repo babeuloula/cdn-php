@@ -266,7 +266,10 @@ final class Cdn
             throw new EmptyUriException();
         }
 
-        if (false === filter_var($decoder->getUri(), \FILTER_VALIDATE_URL)) {
+        // Sources are fetched over HTTPS on the default port only
+        if (false === filter_var($decoder->getUri(), \FILTER_VALIDATE_URL)
+            || false === \in_array(parse_url($decoder->getUri(), \PHP_URL_PORT), [null, 443], true)
+        ) {
             throw new InvalidUriException($decoder->getUri());
         }
 
@@ -280,15 +283,23 @@ final class Cdn
             throw new NotSupportedExtensionException($extension);
         }
 
-        if (true === \in_array($extension, self::IMAGE_EXTENSIONS, true)
-            && null !== $decoder->getParams()->watermarkUrl
-        ) {
-            $watermarkDomain = parse_url('https://' . $decoder->getParams()->watermarkUrl, \PHP_URL_HOST);
-            if (false === \is_string($watermarkDomain)
-                || false === \in_array($watermarkDomain, $this->allowedDomains, true)
-            ) {
-                throw new NotAllowedDomainException($decoder->getParams()->watermarkUrl);
-            }
+        if (true === \in_array($extension, self::IMAGE_EXTENSIONS, true)) {
+            $this->validateWatermark($decoder->getParams()->watermarkUrl);
+        }
+    }
+
+    /**
+     * @throws NotAllowedDomainException
+     */
+    private function validateWatermark(?string $watermarkUrl): void
+    {
+        if (null === $watermarkUrl) {
+            return;
+        }
+
+        $watermarkDomain = parse_url('https://' . $watermarkUrl, \PHP_URL_HOST);
+        if (false === \is_string($watermarkDomain) || false === \in_array($watermarkDomain, $this->allowedDomains, true)) {
+            throw new NotAllowedDomainException($watermarkUrl);
         }
     }
 
