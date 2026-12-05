@@ -100,6 +100,31 @@ class ImageProcessorTest extends TestCase
     }
 
     #[Test]
+    public function pngFallbackKeepsTransparency(): void
+    {
+        $source = new \Imagick();
+        $source->newImage(20, 20, new \ImagickPixel('transparent'), 'png');
+        $source->setImageFormat('png');
+
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+        $adapter->write('alpha.png', $source->getImageBlob(), new Config());
+        $source->clear();
+
+        /** @var ImageProcessor $imageProcessor */
+        $imageProcessor = $this->getContainer(ImageProcessor::class);
+        $resultPath = $imageProcessor->process('alpha.png', QueryParams::fromArray([]));
+
+        $result = new \Imagick();
+        $result->readImageBlob(new Filesystem($adapter)->read($resultPath));
+
+        static::assertSame('PNG', $result->getImageFormat());
+        static::assertTrue($result->getImageAlphaChannel());
+        static::assertSame(0.0, $result->getImagePixelColor(0, 0)->getColorValue(\Imagick::COLOR_ALPHA));
+        $result->clear();
+    }
+
+    #[Test]
     public function canProcessAnimatedGif(): void
     {
         /** @var FilesystemAdapter $adapter */

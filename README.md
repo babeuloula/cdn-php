@@ -9,7 +9,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
 
 - **Domain Restriction:** Allows defining authorized domains via an environment variable (`ALLOWED_DOMAINS`).
 - **On-the-Fly Image Processing:** Fetches images from a URL, compresses them, and caches them.
-- **WebP & AVIF Support:** Converts images to WebP or AVIF format based on the client's `Accept` header (AVIF takes priority).
+- **WebP & AVIF Support:** Converts images to WebP or AVIF format based on the client's `Accept` header (AVIF takes priority). Clients without WebP/AVIF get a PNG for PNG sources (transparency is kept) and a JPEG for every other format.
 - **Animated GIF Support:** Preserves all frames of animated GIFs through resize operations; converts to animated WebP on demand.
 - **EXIF Stripping:** Automatically removes EXIF metadata (GPS, device model…) from processed images to protect user privacy.
 - **Dominant Color Header:** Returns an `X-Dominant-Color: #rrggbb` header on image responses for use as a placeholder while the image loads.
