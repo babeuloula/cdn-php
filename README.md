@@ -340,6 +340,12 @@ Before creating it, make sure every client of the CDN signs its URLs (e.g. the S
 
 To read the secret when the Lambda starts instead of at deploy time, use `bref-ssm:/cdn-php/${sls:stage}/signature-secret` (see [Sources](#sources-allowed-domains-and-aliases) for the `bref/secrets-loader` and IAM setup); the parameter must then exist, or the cold start fails.
 
+### Concurrency and rate limiting
+
+`serverless.yml` reserves `reserved_concurrency` (default 200) executions for the function: a flood of uncached variants cannot scale beyond it (requests above it get `503`/`429`), which caps the bill and leaves the rest of the account's concurrency to other functions. Raise it with the `reserved_concurrency` param if legitimate peaks get close to it (check the `ConcurrentExecutions` metric).
+
+API Gateway (REST) has no per-client rate limit by default. To add one, put a CDN or a WAF in front (CloudFront + AWS WAF rate-based rule, or Cloudflare rate limiting): it also serves cached images without invoking the Lambda at all.
+
 ### Compression (GZIP)
 
 **With the serverless setup (Bref / API Gateway):** API Gateway handles GZIP compression automatically via the `minimumCompressionSize` setting in `serverless.yml`. Responses larger than 1 KB are compressed transparently based on the client's `Accept-Encoding` header - no application-level changes needed.
