@@ -50,6 +50,6 @@ return static function (Request $request) use ($cdn, $logger): Response {
             return ErrorHandler::call(static fn () => throw $exception);
         }
 
-        return new Response('Internal Server Error', Response::HTTP_INTERNAL_SERVER_ERROR);
+        return Cdn::textResponse('Internal Server Error', Response::HTTP_INTERNAL_SERVER_ERROR);
     }
 };

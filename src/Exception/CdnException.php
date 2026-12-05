@@ -15,4 +15,11 @@ namespace BaBeuloula\CdnPhp\Exception;
 
 abstract class CdnException extends \RuntimeException
 {
+    /**
+     * Message sent to the client: it never contains the request input, which is only logged (getMessage()).
+     */
+    public function getPublicMessage(): string
+    {
+        return $this->getMessage();
+    }
 }

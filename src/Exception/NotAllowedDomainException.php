@@ -21,4 +21,9 @@ class NotAllowedDomainException extends CdnException
     {
         parent::__construct('The domain "' . $domain . '" is not allowed.', code: Response::HTTP_FORBIDDEN);
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'Domain not allowed.';
+    }
 }

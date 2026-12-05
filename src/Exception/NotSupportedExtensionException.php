@@ -21,4 +21,9 @@ class NotSupportedExtensionException extends CdnException
     {
         parent::__construct("Extension .$extension not supported.", code: Response::HTTP_BAD_REQUEST);
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'Extension not supported.';
+    }
 }

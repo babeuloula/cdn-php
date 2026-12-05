@@ -50,6 +50,14 @@ class CdnTest extends TestCase
         yield [Request::METHOD_CONNECT];
     }
 
+    /** @return \Generator<string, array{string, int, string}> */
+    public static function errorWithInputProvider(): \Generator
+    {
+        yield 'invalid URI' => ['http://mycdn.com/<script>alert(1)</script>.jpg', Response::HTTP_BAD_REQUEST, 'Invalid URI.'];
+        yield 'not supported extension' => ['http://mycdn.com/http://example.com/<b>.php', Response::HTTP_BAD_REQUEST, 'Extension not supported.'];
+        yield 'not found' => ['http://mycdn.com/http://example.com/<b>.jpg', Response::HTTP_NOT_FOUND, 'File not found.'];
+    }
+
     #[DataProvider('methodNotAllowedProvider')]
     #[Test]
     public function cantHandleRequest(string $method): void
@@ -122,6 +130,20 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_FORBIDDEN, $response->getStatusCode());
+        static::assertSame('Domain not allowed.', $response->getContent());
+        static::assertSame('text/plain; charset=UTF-8', $response->headers->get('Content-Type'));
+        static::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));
+    }
+
+    #[Test]
+    #[DataProvider('errorWithInputProvider')]
+    public function errorResponsesNeverContainTheRequestInput(string $uri, int $status, string $message): void
+    {
+        $response = $this->cdn->handleRequest(Request::create($uri));
+
+        static::assertSame($status, $response->getStatusCode());
+        static::assertSame($message, $response->getContent());
+        static::assertSame('text/plain; charset=UTF-8', $response->headers->get('Content-Type'));
     }
 
     #[Test]

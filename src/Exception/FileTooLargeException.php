@@ -24,4 +24,9 @@ class FileTooLargeException extends CdnException
             code: Response::HTTP_REQUEST_ENTITY_TOO_LARGE,
         );
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'File too large.';
+    }
 }
