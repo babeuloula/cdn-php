@@ -361,9 +361,9 @@ API Gateway (REST) has no per-client rate limit by default. To add one, put a CD
 
 ### Compression (GZIP)
 
-**With the serverless setup (Bref / API Gateway):** API Gateway handles GZIP compression automatically via the `minimumCompressionSize` setting in `serverless.yml`. Responses larger than 1 KB are compressed transparently based on the client's `Accept-Encoding` header - no application-level changes needed.
+CDN PHP gzips text files itself (CSS, JS, JSON, web manifests, source maps, XML, TXT and SVG larger than 1 KB) when the client sends `Accept-Encoding: gzip`, and adds `Vary: Accept-Encoding`. Images are never gzipped: AVIF, WebP, JPEG, PNG and GIF are already compressed, so gzipping them only costs time. That is why `serverless.yml` does not set API Gateway's `minimumCompressionSize`, which compresses every response type.
 
-**Without serverless (Docker, Nginx, Apache…):** The CDN itself does not add `Content-Encoding: gzip` headers. You must enable compression at the web server or reverse-proxy level:
+**Without serverless (Docker, Nginx, Apache…):** CDN PHP compresses text the same way. A web server or reverse proxy in front can still add brotli; responses that already have a `Content-Encoding` are left as they are:
 
 - **Nginx:** `gzip on; gzip_types text/css application/javascript font/woff2 image/svg+xml;`
 - **Apache:** enable `mod_deflate` with the equivalent `AddOutputFilterByType` directive

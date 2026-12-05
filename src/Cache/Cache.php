@@ -58,6 +58,10 @@ final class Cache
         'eot' => 'application/vnd.ms-fontobject',
     ];
 
+    /** Files worth compressing (text); smaller ones are sent as they are */
+    private const array COMPRESSIBLE_EXTENSIONS = ['css', 'js', 'json', 'webmanifest', 'map', 'xml', 'txt', 'svg'];
+    private const int MIN_COMPRESSED_SIZE = 1024;
+
     /** @var string[] */
     private const array SANDBOXED_EXTENSIONS = ['ico', 'json', 'webmanifest', 'map', 'xml', 'txt', 'wasm'];
 
@@ -108,12 +112,40 @@ final class Cache
         $response->headers->addCacheControlDirective('immutable');
         $response->setExpires(new \DateTimeImmutable()->modify("+$this->ttl seconds"));
         $response->setLastModified($lastModified);
-        $response->setEtag(
-            md5($path . ':' . $file->size . ':' . $lastModified->getTimestamp()),
-        );
+        $etag = md5($path . ':' . $file->size . ':' . $lastModified->getTimestamp());
+        $response->setEtag($etag);
+        $this->compress($response, $extension, $request, $etag);
         $response->isNotModified($request);
 
         return $response;
+    }
+
+    /**
+     * Text files are gzipped here, images never: they are already compressed, and gzipping them (as API Gateway does
+     * for every response above minimumCompressionSize) only costs time.
+     */
+    private function compress(Response $response, string $extension, Request $request, string $etag): void
+    {
+        if (false === \in_array($extension, self::COMPRESSIBLE_EXTENSIONS, true)) {
+            return;
+        }
+
+        // The answer depends on Accept-Encoding even when it is not compressed
+        $response->setVary('Accept-Encoding', false);
+        $content = (string) $response->getContent();
+
+        if (\strlen($content) < self::MIN_COMPRESSED_SIZE
+            || false === str_contains((string) $request->headers->get('Accept-Encoding'), 'gzip')
+        ) {
+            return;
+        }
+
+        $compressed = (string) gzencode($content, 6);
+        $response->setContent($compressed);
+        $response->headers->set('Content-Encoding', 'gzip');
+        $response->headers->set('Content-Length', (string) \strlen($compressed));
+        // Another representation of the same file: its own validator
+        $response->setEtag($etag . '-gzip');
     }
 
     private function resolveContentType(string $extension, bool $supportAvif, bool $supportWebp): string

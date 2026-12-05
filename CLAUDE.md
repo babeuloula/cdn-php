@@ -107,5 +107,5 @@ Deployed to AWS Lambda (PHP 8.5 FPM, Bref framework) with:
 - 2048 MB memory, 28-second timeout
 - Imagick Lambda layer
 - Warm-up ping every 5 minutes via EventBridge
-- GZIP compression via API Gateway `minimumCompressionSize: 1024` (responses > 1 KB compressed automatically)
+- Text files (CSS, JS, JSON, XML, SVG… > 1 KB) gzipped by `Cache`; no API Gateway `minimumCompressionSize` (it would gzip images too)
 - CI/CD via GitHub Actions (`.github/workflows/`)

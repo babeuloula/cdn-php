@@ -396,7 +396,8 @@ class CdnTest extends TestCase
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame('text/css', $response->headers->get('Content-Type'));
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -408,7 +409,8 @@ class CdnTest extends TestCase
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertStringContainsString('javascript', (string) $response->headers->get('Content-Type'));
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -430,7 +432,8 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -489,7 +492,8 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -500,7 +504,8 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -511,7 +516,8 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]
@@ -522,7 +528,8 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest($request);
 
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
-        static::assertNull($response->headers->get('Vary'));
+        // Text files vary on Accept-Encoding (gzip), never on Accept
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
     }
 
     #[Test]

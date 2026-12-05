@@ -52,7 +52,7 @@ provider:
     apiGateway:
         binaryMediaTypes:
             - '*/*'
-        minimumCompressionSize: 1024 # GZIP responses larger than 1 KB
+        # No minimumCompressionSize: API Gateway would also gzip images (already compressed). CDN PHP gzips text itself.
     environment:
         BREF_BINARY_RESPONSES: '1'
         # ImageMagick security policy (allowed formats, resource limits): config/imagemagick/policy.xml
