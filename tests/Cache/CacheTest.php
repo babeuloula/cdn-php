@@ -18,6 +18,7 @@ use BaBeuloula\CdnPhp\Storage\Storage;
 use BaBeuloula\CdnPhp\Tests\TestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -36,6 +37,22 @@ class CacheTest extends TestCase
             static::getTestImageContent(),
             new Config(),
         );
+    }
+
+    /** @return \Generator<string, array{string, string, ?string}> */
+    public static function staticFileProvider(): \Generator
+    {
+        $sandbox = "default-src 'none'; sandbox";
+
+        yield 'txt' => ['file.txt', 'text/plain; charset=UTF-8', $sandbox];
+        yield 'json' => ['file.json', 'application/json', $sandbox];
+        yield 'xml' => ['file.xml', 'application/xml', $sandbox];
+        yield 'map' => ['file.map', 'application/json', $sandbox];
+        yield 'webmanifest' => ['file.webmanifest', 'application/manifest+json', $sandbox];
+        yield 'css' => ['file.css', 'text/css', null];
+        yield 'js' => ['file.js', 'text/javascript', null];
+        yield 'woff2' => ['file.woff2', 'font/woff2', null];
+        yield 'unknown' => ['file.bin', 'application/octet-stream', null];
     }
 
     #[Test]
@@ -157,6 +174,23 @@ class CacheTest extends TestCase
         $response = $cache->createResponse('broken.png', false, false, new Request());
 
         static::assertNull($response->headers->get('X-Dominant-Color'));
+    }
+
+    #[Test]
+    #[DataProvider('staticFileProvider')]
+    public function contentTypeComesFromTheExtensionNotTheContent(string $path, string $contentType, ?string $csp): void
+    {
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+        $adapter->write($path, '<html><body><script>alert(1)</script></body></html>', new Config());
+
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+
+        $response = $cache->createResponse($path, false, false, new Request(), varyAccept: false);
+
+        static::assertSame($contentType, $response->headers->get('Content-Type'));
+        static::assertSame($csp, $response->headers->get('Content-Security-Policy'));
     }
 
     #[Test]

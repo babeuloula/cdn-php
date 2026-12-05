@@ -25,6 +25,41 @@ final class Cache
     /** Types for which a dominant color is computed (not SVG nor ICO) */
     private const array RASTER_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
     private const string SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
+    /** Files that are never meant to be rendered as a document: no script, no resource, unique origin */
+    private const string SANDBOX_CONTENT_SECURITY_POLICY = "default-src 'none'; sandbox";
+
+    /**
+     * The type comes from the extension of the stored file, never from its content: a `.txt` or `.json` holding HTML
+     * must not be served as `text/html` on the CDN domain.
+     *
+     * @var array<string, string>
+     */
+    private const array CONTENT_TYPES = [
+        'jpg' => 'image/jpeg',
+        'jpeg' => 'image/jpeg',
+        'png' => 'image/png',
+        'gif' => 'image/gif',
+        'webp' => 'image/webp',
+        'avif' => 'image/avif',
+        'svg' => 'image/svg+xml',
+        'ico' => 'image/x-icon',
+        'css' => 'text/css',
+        'js' => 'text/javascript',
+        'json' => 'application/json',
+        'webmanifest' => 'application/manifest+json',
+        'map' => 'application/json',
+        'xml' => 'application/xml',
+        'txt' => 'text/plain; charset=UTF-8',
+        'wasm' => 'application/wasm',
+        'woff' => 'font/woff',
+        'woff2' => 'font/woff2',
+        'ttf' => 'font/ttf',
+        'otf' => 'font/otf',
+        'eot' => 'application/vnd.ms-fontobject',
+    ];
+
+    /** @var string[] */
+    private const array SANDBOXED_EXTENSIONS = ['ico', 'json', 'webmanifest', 'map', 'xml', 'txt', 'wasm'];
 
     public function __construct(
         private readonly Storage $storage,
@@ -44,21 +79,13 @@ final class Cache
         $metadata = $this->storage->metadata($path);
         $lastModified = new \DateTimeImmutable()->setTimestamp($metadata['lastModified']);
 
-        $contentType = $metadata['mimeType'];
-        if (true === $supportAvif) {
-            $contentType = 'image/avif';
-        } elseif (true === $supportWebp) {
-            $contentType = 'image/webp';
-        }
+        $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
+        $contentType = $this->resolveContentType($extension, $supportAvif, $supportWebp);
 
         $response = new StreamedResponse();
         $response->headers->set('Content-Type', $contentType);
         $response->headers->set('Content-Length', (string) $metadata['fileSize']);
-        $response->headers->set('X-Content-Type-Options', 'nosniff');
-        if ('image/svg+xml' === $contentType) {
-            // An SVG opened directly on the CDN domain must not run scripts or load external resources
-            $response->headers->set('Content-Security-Policy', self::SVG_CONTENT_SECURITY_POLICY);
-        }
+        $this->setSecurityHeaders($response, $extension);
         $response->setPublic();
 
         if (true === \is_string($this->corsAllowOrigin)) {
@@ -100,6 +127,27 @@ final class Cache
         );
 
         return $response;
+    }
+
+    private function resolveContentType(string $extension, bool $supportAvif, bool $supportWebp): string
+    {
+        return match (true) {
+            $supportAvif => 'image/avif',
+            $supportWebp => 'image/webp',
+            default => self::CONTENT_TYPES[$extension] ?? 'application/octet-stream',
+        };
+    }
+
+    private function setSecurityHeaders(Response $response, string $extension): void
+    {
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        if ('svg' === $extension) {
+            // An SVG opened directly on the CDN domain must not run scripts or load external resources
+            $response->headers->set('Content-Security-Policy', self::SVG_CONTENT_SECURITY_POLICY);
+        } elseif (true === \in_array($extension, self::SANDBOXED_EXTENSIONS, true)) {
+            $response->headers->set('Content-Security-Policy', self::SANDBOX_CONTENT_SECURITY_POLICY);
+        }
     }
 
     private function setDominantColor(Response $response, string $path): void
