@@ -247,6 +247,7 @@ final class Container
                 $this->get(Storage::class),
                 $this->get(self::KEY_CACHE_TTL),
                 $this->get(self::KEY_CORS_ALLOW_ORIGIN),
+                $this->get(ImageProcessor::class),
             ),
         );
     }

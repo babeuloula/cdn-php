@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace BaBeuloula\CdnPhp\Cache;
 
+use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Storage\Storage;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,12 +21,16 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class Cache
 {
+    public const string DOMINANT_COLOR_HEADER = 'X-Dominant-Color';
+    /** Types for which a dominant color is computed (not SVG nor ICO) */
+    private const array RASTER_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'];
     private const string SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
 
     public function __construct(
         private readonly Storage $storage,
         private readonly int $ttl,
         private readonly ?string $corsAllowOrigin = '*',
+        private readonly ?ImageProcessor $imageProcessor = null,
     ) {
     }
 
@@ -58,15 +63,17 @@ final class Cache
 
         if (true === \is_string($this->corsAllowOrigin)) {
             $response->headers->set('Access-Control-Allow-Origin', $this->corsAllowOrigin);
+            // Without it, scripts on another origin cannot read the dominant color
+            $response->headers->set('Access-Control-Expose-Headers', self::DOMINANT_COLOR_HEADER);
         }
 
         if (true === $varyAccept) {
             $response->headers->set('Vary', 'Accept');
-            try {
-                $response->headers->set('X-Dominant-Color', $this->storage->read($path . '.color'));
-            } catch (\Throwable) {
-                // No color sidecar available - omit the header
-            }
+        }
+
+        // Every image has its color, whatever the format was chosen with (`fm` or Accept)
+        if (true === \in_array($contentType, self::RASTER_IMAGE_TYPES, true)) {
+            $this->setDominantColor($response, $path);
         }
         $response->setMaxAge($this->ttl);
         $response->setExpires(new \DateTimeImmutable()->modify("+$this->ttl seconds"));
@@ -93,5 +100,39 @@ final class Cache
         );
 
         return $response;
+    }
+
+    private function setDominantColor(Response $response, string $path): void
+    {
+        $color = $this->readDominantColor($path);
+        if (null !== $color) {
+            $response->headers->set(self::DOMINANT_COLOR_HEADER, $color);
+        }
+    }
+
+    private function readDominantColor(string $path): ?string
+    {
+        $colorPath = $path . '.color';
+
+        try {
+            return trim($this->storage->read($colorPath));
+        } catch (\Throwable) {
+            // Image cached before colors were stored: compute the color once from the cached image
+        }
+
+        if (null === $this->imageProcessor) {
+            return null;
+        }
+
+        try {
+            $color = $this->imageProcessor->extractDominantColor($this->storage->read($path));
+            if (null !== $color) {
+                $this->storage->save($colorPath, $color);
+            }
+
+            return $color;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 }

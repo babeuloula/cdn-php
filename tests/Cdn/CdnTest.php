@@ -463,6 +463,19 @@ class CdnTest extends TestCase
     }
 
     #[Test]
+    public function canHandleRequestWithDominantColorHeaderWhenTheFormatIsExplicit(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?fm=webp');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertNull($response->headers->get('Vary'));
+        static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', (string) $response->headers->get('X-Dominant-Color'));
+        static::assertSame('X-Dominant-Color', $response->headers->get('Access-Control-Expose-Headers'));
+    }
+
+    #[Test]
     public function cantHandleRequestWithCorruptJsonAsset(): void
     {
         $request = Request::create('http://mycdn.com/' . static::TEST_CORRUPT_JSON_URI);
