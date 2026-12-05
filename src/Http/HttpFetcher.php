@@ -28,6 +28,23 @@ class HttpFetcher
     }
 
     /**
+     * Status code of the last response (the final one when redirects are followed).
+     *
+     * @param string[] $headers
+     */
+    public static function statusCode(array $headers): ?int
+    {
+        $status = null;
+        foreach ($headers as $header) {
+            if (1 === preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches)) {
+                $status = (int) $matches[1];
+            }
+        }
+
+        return $status;
+    }
+
+    /**
      * @throws \RuntimeException
      * @throws FileTooLargeException
      * @throws SsrfAttemptException
@@ -46,7 +63,6 @@ class HttpFetcher
                     'follow_location' => $followLocation,
                     'max_redirects' => (true === $this->allowRedirects) ? 5 : 0,
                 ],
-                'https' => ['timeout' => $this->timeout],
             ],
         );
 
@@ -61,10 +77,25 @@ class HttpFetcher
             throw new \RuntimeException("Failed to fetch URL: {$url}");
         }
 
+        $this->assertSuccessfulResponse($url);
+
         if (\strlen($content) > $this->maxBytes) {
             throw new FileTooLargeException($url, $this->maxBytes);
         }
 
         return $content;
+    }
+
+    /**
+     * Without redirects, a 3xx answer is returned as a successful body: never store it as the original.
+     *
+     * @throws \RuntimeException
+     */
+    private function assertSuccessfulResponse(string $url): void
+    {
+        $status = self::statusCode(http_get_last_response_headers() ?? []);
+        if (null === $status || $status < 200 || $status >= 300) {
+            throw new \RuntimeException(\sprintf('Failed to fetch URL: %s (HTTP status %s)', $url, $status ?? 'unknown'));
+        }
     }
 }
