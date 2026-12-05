@@ -223,6 +223,7 @@ final class Container
                 $this->get(LeagueFilesystem::class),
                 $this->get(HttpFetcher::class),
                 $this->get(LoggerInterface::class),
+                $this->get(FilesystemAdapter::class),
             ),
         );
     }
