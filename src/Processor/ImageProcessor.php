@@ -83,7 +83,9 @@ final class ImageProcessor
         $glideParams['fm'] = match (true) {
             $outputAvif => 'avif',
             $outputWebp => 'webp',
-            default => 'jpg', // Always JPEG in fallback
+            // PNG keeps its alpha channel; every other format falls back to JPEG
+            'png' === $extension => 'png',
+            default => 'jpg',
         };
 
         $this->logger->info(
