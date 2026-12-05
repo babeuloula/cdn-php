@@ -19,7 +19,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
   - **Font passthrough:** Serves `.woff`, `.woff2`, `.ttf`, `.eot`, `.otf` with long-term caching.
   - **SVG & ICO passthrough:** Serves `.svg` and `.ico` with long-term caching. SVG responses carry a restrictive `Content-Security-Policy` so an SVG opened directly on the CDN domain cannot run scripts.
   - **Other passthroughs:** Serves `.xml`, `.txt`, `.map`, `.wasm` as-is with long-term caching. Their `Content-Type` comes from the extension, never from the content, and files that are not meant to be rendered as a page (`.xml`, `.json`, `.webmanifest`, `.txt`, `.map`, `.wasm`, `.ico`) carry `Content-Security-Policy: default-src 'none'; sandbox`.
-- **Signed URLs:** Optional HMAC-SHA256 URL signing with expiration (`SIGNATURE_SECRET`). When enabled, requests must carry `?expires=<timestamp>&sig=<hmac>`.
+- **Signed URLs:** Optional HMAC-SHA256 URL signing with expiration (`SIGNATURE_SECRET`). When enabled, requests must carry `?expires=<timestamp>&sig=<hmac>`, and the signature covers the source URL and every transformation parameter.
 - **ImageMagick Hardening:** Only JPEG, PNG, GIF, WebP, AVIF and HEIC contents reach ImageMagick (checked on the first bytes, a disguised SVG or PostScript file gets `415 Unsupported Media Type`). `config/imagemagick/policy.xml`, loaded through `MAGICK_CONFIGURE_PATH` (set in `serverless.yml` and the Docker setup), refuses every other coder, the delegates and `@file` paths, and caps memory, dimensions (16K px), frames and processing time. Set `MAGICK_CONFIGURE_PATH` to that folder on any other hosting.
 - **SSRF Protection:** Blocks requests targeting private/reserved IP ranges (loopback, link-local, RFC 1918, etc.) in addition to domain allowlisting.
 - **Fetch Hardening:** Configurable timeout, maximum file size, and redirect policy to prevent slow-loris, image-bomb, and SSRF-via-redirect attacks.
@@ -140,6 +140,8 @@ FORCE_TOKEN=
 
 # URL signing secret (empty = disabled; when set, all requests must carry ?expires=<ts>&sig=<hmac>)
 SIGNATURE_SECRET=
+# Also accept signatures that only cover the source URL (transition only)
+SIGNATURE_ACCEPT_LEGACY=0
 ```
 
 ## Running with Docker
@@ -267,13 +269,18 @@ When `SIGNATURE_SECRET` is set, every CDN request must carry a valid HMAC-SHA256
 
 **What gets signed:**
 
-The signature covers the **source URL** (the image/asset origin, without CDN params) and the expiry timestamp:
+The signature covers the **source URL** (the image/asset origin), the **query parameters** (`w`, `h`, `fm`, `v`, `wu`…) and the expiry timestamp:
 
 ```
-HMAC-SHA256( "<source_url>:<expires>", SIGNATURE_SECRET )
+HMAC-SHA256( "<source_url>:<expires>", SIGNATURE_SECRET )                 # without parameters
+HMAC-SHA256( "<source_url>?<parameters>:<expires>", SIGNATURE_SECRET )    # with parameters
 ```
 
-`<source_url>` is the URL **as the CDN resolves it** from the request path: always `https://`, without a leading `www.`, with an alias replaced by its target (`/_img_/photo.jpg` with `SOURCES=img=example.com/media` → `https://example.com/media/photo.jpg`) and with the path exactly as sent (percent-encoded). The resize parameters (`w`, `h`, `fm`…) are not signed.
+`<source_url>` is the URL **as the CDN resolves it** from the request path: always `https://`, without a leading `www.`, with an alias replaced by its target (`/_img_/photo.jpg` with `SOURCES=img=example.com/media` → `https://example.com/media/photo.jpg`) and with the path exactly as sent (percent-encoded).
+
+`<parameters>` are all the query parameters except `sig`, `expires`, `force` and `token`, sorted by name and encoded as RFC 3986 (PHP: `ksort()` then `http_build_query($params, '', '&', PHP_QUERY_RFC3986)`). A signed URL therefore cannot be reused with another width, format or version: every variant has to be signed by your backend.
+
+> **Upgrading:** signatures used to cover the source URL only. URLs without parameters keep the same signature. For URLs with parameters, set `SIGNATURE_ACCEPT_LEGACY=1` to also accept the former signature while your clients are updated, then remove it: in legacy mode a signed URL can be reused with any parameters.
 
 Tip: round `expires` to a fixed window (e.g. the end of the next hour) instead of `time() + $ttl`, so the signed URL stays the same for a while and caches in front of the CDN can serve it. The Symfony bundle does this.
 
@@ -289,10 +296,15 @@ function cdnUrl(
     // Same normalisation as the CDN: https://, no leading "www."
     $sourceUrl = 'https://' . preg_replace(['#^https?://#i', '#^www\.#i'], '', $sourceUrl);
     $expires   = (intdiv(time(), $ttl) + 2) * $ttl; // stable for a whole $ttl window, valid for at least $ttl
-    $sig       = hash_hmac('sha256', $sourceUrl . ':' . $expires, $_ENV['SIGNATURE_SECRET']);
+
+    ksort($params);
+    $query   = http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+    $payload = $sourceUrl . ('' !== $query ? '?' . $query : '') . ':' . $expires;
+    $sig     = hash_hmac('sha256', $payload, $_ENV['SIGNATURE_SECRET']);
 
     return $cdnBase . '/' . $sourceUrl . '?' . http_build_query(
-        array_merge($params, ['expires' => $expires, 'sig' => $sig])
+        array_merge($params, ['expires' => $expires, 'sig' => $sig]),
+        '', '&', PHP_QUERY_RFC3986,
     );
 }
 ```

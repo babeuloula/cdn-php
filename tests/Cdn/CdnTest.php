@@ -525,6 +525,23 @@ class CdnTest extends TestCase
     }
 
     #[Test]
+    public function canHandleRequestWithSignedParameters(): void
+    {
+        $expires = time() + 3600;
+        $query = ['w' => '300', 'fm' => 'webp'];
+        $sig = new UrlSigner(static::TEST_FORCE_TOKEN)->sign(static::TEST_BASE_URI, $query, $expires);
+
+        $cdn = $this->getCdnWithSignatureSecret(static::TEST_FORCE_TOKEN);
+        $signed = http_build_query([...$query, 'expires' => $expires, 'sig' => $sig]);
+
+        static::assertSame(Response::HTTP_OK, $cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?' . $signed))->getStatusCode());
+
+        // The same signature with another width is refused
+        $tampered = http_build_query([...$query, 'w' => '5000', 'expires' => $expires, 'sig' => $sig]);
+        static::assertSame(Response::HTTP_FORBIDDEN, $cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?' . $tampered))->getStatusCode());
+    }
+
+    #[Test]
     public function cantHandleRequestWithInvalidSignature(): void
     {
         $expires = time() + 3600;

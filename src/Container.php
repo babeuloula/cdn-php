@@ -67,7 +67,12 @@ final class Container
         $this->add(self::KEY_FORCE_TOKEN, $this->getEnv('FORCE_TOKEN') ?? '');
 
         $signatureSecret = $this->getEnv('SIGNATURE_SECRET') ?? '';
-        $urlSigner = ('' !== $signatureSecret) ? new UrlSigner($signatureSecret) : null;
+        $urlSigner = ('' !== $signatureSecret)
+            ? new UrlSigner(
+                $signatureSecret,
+                true === filter_var($this->getEnv('SIGNATURE_ACCEPT_LEGACY') ?? '0', \FILTER_VALIDATE_BOOLEAN),
+            )
+            : null;
 
         $this->add(
             Cdn::class,
