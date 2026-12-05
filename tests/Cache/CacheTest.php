@@ -223,6 +223,54 @@ class CacheTest extends TestCase
         static::assertSame((string) $file->size, $response->headers->get('Content-Length'));
     }
 
+    #[Test]
+    public function gzipsTextFilesWhenTheClientAcceptsIt(): void
+    {
+        $css = str_repeat('body { color: red; } ', 100);
+        $request = new Request();
+        $request->headers->set('Accept-Encoding', 'gzip, deflate, br');
+
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+        $response = $cache->createResponse('a.css', new StoredFile($css, 1700000000), false, false, $request, varyAccept: false);
+
+        static::assertSame('gzip', $response->headers->get('Content-Encoding'));
+        static::assertSame($css, gzdecode((string) $response->getContent()));
+        static::assertSame((string) \strlen((string) $response->getContent()), $response->headers->get('Content-Length'));
+        static::assertSame('Accept-Encoding', $response->headers->get('Vary'));
+        static::assertStringEndsWith('-gzip"', (string) $response->getEtag());
+    }
+
+    #[Test]
+    public function doesNotGzipWithoutAcceptEncodingNorSmallFiles(): void
+    {
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+        $gzip = new Request();
+        $gzip->headers->set('Accept-Encoding', 'gzip');
+
+        $plain = $cache->createResponse('a.css', new StoredFile(str_repeat('a', 2000), 1700000000), false, false, new Request(), varyAccept: false);
+        $small = $cache->createResponse('b.css', new StoredFile('body{}', 1700000000), false, false, $gzip, varyAccept: false);
+
+        static::assertNull($plain->headers->get('Content-Encoding'));
+        static::assertSame('Accept-Encoding', $plain->headers->get('Vary'));
+        static::assertNull($small->headers->get('Content-Encoding'));
+    }
+
+    #[Test]
+    public function neverGzipsImages(): void
+    {
+        $request = new Request();
+        $request->headers->set('Accept-Encoding', 'gzip');
+
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, $request);
+
+        static::assertNull($response->headers->get('Content-Encoding'));
+        static::assertSame('Accept', $response->headers->get('Vary'));
+    }
+
     private function stored(string $path): StoredFile
     {
         /** @var Storage $storage */
