@@ -22,7 +22,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
 - **Signed URLs:** Optional HMAC-SHA256 URL signing with expiration (`SIGNATURE_SECRET`). When enabled, requests must carry `?expires=<timestamp>&sig=<hmac>`.
 - **SSRF Protection:** Blocks requests targeting private/reserved IP ranges (loopback, link-local, RFC 1918, etc.) in addition to domain allowlisting.
 - **Fetch Hardening:** Configurable timeout, maximum file size, and redirect policy to prevent slow-loris, image-bomb, and SSRF-via-redirect attacks.
-- **Force Re-fetch Protection:** Optional secret token required to bypass the cache (`FORCE_TOKEN`).
+- **Force Re-fetch Protection:** `?force=true&token=<FORCE_TOKEN>` bypasses the cache; `force` is disabled when `FORCE_TOKEN` is empty.
 - **Configurable Storage:** Supports both local filesystem and S3-compatible storage.
 - **Dynamic Image Resizing:** Resize images via query parameters:
   - `w` (width)
@@ -134,7 +134,7 @@ FETCH_MAX_SIZE=52428800
 # Set to 1 only if your image origins serve via redirects (SSRF risk - see security notes)
 FETCH_ALLOW_REDIRECTS=0
 
-# Force re-fetch token (empty = no protection, set to a secret to require ?token=<value>)
+# Force re-fetch token (empty = force disabled; set a secret to allow ?force=true&token=<value>)
 FORCE_TOKEN=
 
 # URL signing secret (empty = disabled; when set, all requests must carry ?expires=<ts>&sig=<hmac>)
@@ -293,17 +293,13 @@ https://cdn.mysite.com/https://www.mysite.com/uploads/photo.jpg
 
 ### Force re-fetch
 
-To bypass the cache and re-fetch the source image:
-
-```
-https://cdn-php.loc/https://www.mysite.com/image.png?force=true
-```
-
-If `FORCE_TOKEN` is configured, the token must be provided:
+To bypass the cache, download the source image again and regenerate the variant, set `FORCE_TOKEN` and pass it with `force`:
 
 ```
 https://cdn-php.loc/https://www.mysite.com/image.png?force=true&token=<your-token>
 ```
+
+When `FORCE_TOKEN` is empty, `force` is ignored: otherwise anyone could make the CDN download and process images on every request. To refresh an image without a token, change the `v` parameter instead.
 
 ## Running Tests
 

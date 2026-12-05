@@ -223,14 +223,12 @@ final class Cdn
 
     private function resolveForce(Request $request): bool
     {
-        if (false === $request->query->getBoolean('force')) {
-            return false;
-        }
-        if ('' !== $this->forceToken && $request->query->get('token') !== $this->forceToken) {
+        // Without a token, force would let anyone re-download and re-process images on every request
+        if ('' === $this->forceToken || false === $request->query->getBoolean('force')) {
             return false;
         }
 
-        return true;
+        return hash_equals($this->forceToken, (string) $request->query->get('token', ''));
     }
 
     /**
