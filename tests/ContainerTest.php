@@ -42,6 +42,7 @@ class ContainerTest extends TestCase
     #[Test]
     public function allowedDomainsAreTrimmed(): void
     {
+        unset($_ENV['SOURCES']);
         $_ENV['ALLOWED_DOMAINS'] = ' example.com , cdn.example.org,, ';
 
         static::assertSame(['example.com', 'cdn.example.org'], $this->bootContainer()->get('allowed_domains'));
@@ -61,6 +62,18 @@ class ContainerTest extends TestCase
         $_ENV['CACHE_TTL'] = '60';
 
         static::assertSame(60, $this->bootContainer()->get('cache_ttl'));
+    }
+
+    #[Test]
+    public function sourcesTakePrecedenceOverLegacyVariables(): void
+    {
+        $_ENV['SOURCES'] = 'ex=example.com/secret, assets.example.org';
+        $_ENV['ALLOWED_DOMAINS'] = 'legacy.example.net';
+
+        $container = $this->bootContainer();
+
+        static::assertSame(['example.com', 'assets.example.org'], $container->get('allowed_domains'));
+        static::assertSame(['ex' => 'example.com/secret'], $container->get('domains_aliases'));
     }
 
     private function bootContainer(): Container

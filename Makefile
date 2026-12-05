@@ -104,6 +104,10 @@ test-phpunit:
 test-security:
 	docker/exec composer audit
 
+# Validate a SOURCES value: make check-sources SOURCES='ex=example.com/secret, assets.example.org'
+check-sources:
+	docker/exec php bin/check-sources.php "$(SOURCES)"
+
 # HTTP smoke test against a running CDN (see bin/smoke-test.sh for the variables)
 smoke-test:
 	bin/smoke-test.sh

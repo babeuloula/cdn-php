@@ -7,7 +7,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
 
 ## Features
 
-- **Domain Restriction:** Allows defining authorized domains via an environment variable (`ALLOWED_DOMAINS`).
+- **Domain Restriction:** Only sources listed in `SOURCES` can be fetched; aliases hide the origin domain and path (see [Sources](#sources-allowed-domains-and-aliases)).
 - **On-the-Fly Image Processing:** Fetches images from a URL, compresses them, and caches them.
 - **WebP & AVIF Support:** Converts images to WebP or AVIF format based on the client's `Accept` header (AVIF takes priority). Clients without WebP/AVIF get a PNG for PNG sources (transparency is kept) and a JPEG for every other format.
 - **Animated GIF Support:** Preserves all frames of animated GIFs through resize operations; converts to animated WebP on demand.
@@ -97,8 +97,8 @@ Edit .env.local to match your setup:
 ```
 APP_DEBUG=0
 
-ALLOWED_DOMAINS=mysite.com,another-site.com
-DOMAINS_ALIASES=another-site.com/secret-images=another
+# Allowed sources: "alias=domain[/path]" or "domain", separated by commas (see "Sources" below)
+SOURCES=another=another-site.com/secret-images, mysite.com
 
 STORAGE_DRIVER=local # "local" or "s3"
 
@@ -179,6 +179,48 @@ The CDN will:
 - Store it based on parameters
 - Serve it with proper caching headers (`Cache-Control`, `ETag`, `Vary: Accept`)
 - Add `X-Dominant-Color: #rrggbb` for use as a CSS placeholder
+
+### Sources (allowed domains and aliases)
+
+`SOURCES` is the single list of what the CDN may fetch. Entries are separated by commas:
+
+| Entry                    | Meaning                                                                         |
+|--------------------------|---------------------------------------------------------------------------------|
+| `mysite.com`             | `mysite.com` is allowed: `https://cdn-php.loc/mysite.com/image.png`             |
+| `img=another-site.com/secret-images` | `/_img_/photo.jpg` fetches `https://another-site.com/secret-images/photo.jpg`; `another-site.com` is allowed automatically |
+
+```
+SOURCES=img=another-site.com/secret-images, mysite.com, assets.example.org
+```
+
+- An alias contains only letters, digits, `-` and `_`; a domain must contain a dot. `https://` and `www.` are removed from domains.
+- Watermark URLs (`wu`) must also come from an allowed domain.
+- Check a value before deploying it: `make check-sources SOURCES='img=another-site.com/secret-images, mysite.com'`.
+
+**Migrating from `ALLOWED_DOMAINS` / `DOMAINS_ALIASES`** (still supported, used only when `SOURCES` is empty): put every entry of both variables in `SOURCES`. The former alias order `domain/path=alias` is accepted too, so `DOMAINS_ALIASES` entries can be copied as they are; aliased domains no longer need to be repeated.
+
+**On AWS (serverless.yml):** store the list in one SSM parameter, e.g. `/cdn-php/prod/sources`, then either:
+
+- resolve it at deploy time (a change needs a redeploy):
+  ```yaml
+  SOURCES: ${ssm:/cdn-php/${sls:stage}/sources}
+  ```
+- or read it when the Lambda starts, so a change only needs the next cold start: `composer require bref/secrets-loader`, then
+  ```yaml
+  provider:
+      iam:
+          role:
+              statements:
+                  - Effect: Allow
+                    Action: ssm:GetParameters
+                    Resource: 'arn:aws:ssm:${aws:region}:${aws:accountId}:parameter/cdn-php/${sls:stage}/*'
+  functions:
+      main:
+          environment:
+              SOURCES: bref-ssm:/cdn-php/${sls:stage}/sources
+  ```
+
+Then remove `ALLOWED_DOMAINS` / `DOMAINS_ALIASES` from `serverless.yml` and delete their SSM parameters.
 
 ### Static Assets
 
@@ -341,7 +383,7 @@ FONT_URL=example.com/font.woff2 \
 make smoke-test
 ```
 
-Source URLs must belong to `ALLOWED_DOMAINS`. `BASE_URL` and `IMAGE_URL` are required, the other cases are skipped when their variable is empty. Set `AVIF_ENABLED=false` when AVIF is disabled on the target.
+Source URLs must belong to an allowed domain (`SOURCES`). `BASE_URL` and `IMAGE_URL` are required, the other cases are skipped when their variable is empty. Set `AVIF_ENABLED=false` when AVIF is disabled on the target.
 
 The script exits with a non-zero code on failure and writes a report to `build/smoke-<date>.txt`. Run it before and after a deployment and `diff` both reports to spot regressions.
 

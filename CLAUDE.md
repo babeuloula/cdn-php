@@ -35,7 +35,7 @@ make deploy-prod      # Deploy to production on AWS
 **Entry point:** `public/index.php` → bootstraps `Container` → calls `Cdn::handleRequest()`
 
 **Request flow:**
-1. `Cdn` validates the request (GET only, domain in `ALLOWED_DOMAINS`)
+1. `Cdn` validates the request (GET only, domain allowed by `SOURCES`)
 2. `UriDecoder` parses the source URL and query parameters into a `QueryParams` DTO
 3. `PathProcessor` generates a deterministic cache path: images → `{domain}/{params}/{hash}.{ext}`, static assets → `{domain}/static/{hash}.{ext}` (resize params ignored). The `v` param is folded into the MD5 hash for both types
 4. If the cached file doesn't exist, `Storage` fetches the original via `UrlFilesystemAdapter` (Flysystem adapter wrapping Symfony's HTTP client)
@@ -51,6 +51,7 @@ make deploy-prod      # Deploy to production on AWS
 - `src/Processor/ImageProcessor.php` - ImageMagick transformations
 - `src/Processor/StaticAssetProcessor.php` - CSS/JS minification (matthiasmullie/minify); font/SVG/ICO passthrough
 - `src/Processor/PathProcessor.php` - cache key generation
+- `src/Source/SourceRegistry.php` - parses `SOURCES` (or the legacy `ALLOWED_DOMAINS`/`DOMAINS_ALIASES`) into allowed domains and aliases
 - `src/Format/OutputFormatResolver.php` - picks AVIF/WebP/base output from `fm` or the `Accept` header, and whether `Vary: Accept` is needed
 - `src/Decoder/UriDecoder.php` - URL and query param parsing
 - `src/Cache/Cache.php` - HTTP response and cache headers
@@ -73,8 +74,8 @@ The app is configured entirely via environment variables (see `.env`):
 
 | Variable                                                                  | Purpose                                                                        |
 |---------------------------------------------------------------------------|--------------------------------------------------------------------------------|
-| `ALLOWED_DOMAINS`                                                         | Comma-separated list of authorized source domains                              |
-| `DOMAINS_ALIASES`                                                         | Domain aliases, e.g. `example.com/secret=ex`                                   |
+| `SOURCES`                                                                 | Sources: `alias=domain[/path]` or `domain`, comma-separated; aliased domains are allowed (see `SourceRegistry`) |
+| `ALLOWED_DOMAINS`, `DOMAINS_ALIASES`                                      | Deprecated, used only when `SOURCES` is empty                                  |
 | `STORAGE_DRIVER`                                                          | `local` or `s3`                                                                |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | S3 config                                                                      |
 | `AVIF_COMPRESSION`                                                        | AVIF quality (1–100), default 85                                               |
