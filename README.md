@@ -116,8 +116,14 @@ CACHE_TTL=31536000
 LOG_STREAM=php://stderr
 LOG_LEVEL=info
 
-# Compression
-IMAGE_COMPRESSION=75
+# Compression (quality 1-100)
+JPEG_COMPRESSION=75
+# WebP is capped at 95: ImageMagick switches to lossless WebP at 100, which is several times heavier than JPEG
+WEBP_COMPRESSION=75
+AVIF_COMPRESSION=85
+# Serve AVIF / WebP to browsers that announce them in the Accept header
+AVIF_ENABLED=true
+WEBP_ENABLED=true
 
 # HTTP fetch (timeout in seconds, max size in bytes)
 FETCH_TIMEOUT=10

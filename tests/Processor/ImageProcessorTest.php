@@ -14,11 +14,14 @@ declare(strict_types=1);
 namespace BaBeuloula\CdnPhp\Tests\Processor;
 
 use BaBeuloula\CdnPhp\Dto\QueryParams;
+use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
 use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Tests\TestCase;
 use League\Flysystem\Config;
+use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\LoggerInterface;
 
 class ImageProcessorTest extends TestCase
 {
@@ -45,6 +48,29 @@ class ImageProcessorTest extends TestCase
             static::TEST_CACHE_PATH,
             $imageProcessor->process('image.jpg', QueryParams::fromArray([]))
         );
+    }
+
+    #[Test]
+    public function webpQualityOfOneHundredStaysLossy(): void
+    {
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+
+        $imageProcessor = new ImageProcessor(
+            $adapter,
+            $this->getContainer(UrlFilesystemAdapter::class),
+            $this->getContainer(LoggerInterface::class),
+            100,
+            100,
+            100,
+        );
+
+        $resultPath = $imageProcessor->process('image.jpg', QueryParams::fromArray([]), outputWebp: true);
+        $content = new Filesystem($adapter)->read($resultPath);
+
+        static::assertSame('WEBP', substr($content, 8, 4));
+        static::assertStringNotContainsString('VP8L', $content, 'WebP output must never be lossless');
+        static::assertStringContainsString('VP8 ', $content);
     }
 
     #[Test]
