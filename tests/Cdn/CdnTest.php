@@ -58,6 +58,15 @@ class CdnTest extends TestCase
         yield 'not found' => ['http://mycdn.com/http://example.com/<b>.jpg', Response::HTTP_NOT_FOUND, 'File not found.'];
     }
 
+    /** @return \Generator<string, array{string}> */
+    public static function dotSegmentProvider(): \Generator
+    {
+        yield 'parent' => ['https://example.com/images/../image.jpg'];
+        yield 'current' => ['https://example.com/./image.jpg'];
+        yield 'encoded parent' => ['https://example.com/images/%2e%2e/image.jpg'];
+        yield 'alias parent' => ['_ex_ample_/../image.jpg'];
+    }
+
     #[DataProvider('methodNotAllowedProvider')]
     #[Test]
     public function cantHandleRequest(string $method): void
@@ -128,6 +137,24 @@ class CdnTest extends TestCase
         $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/https://example.com:8443/image.jpg'));
 
         static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    }
+
+    #[Test]
+    #[DataProvider('dotSegmentProvider')]
+    public function cantHandleRequestWithDotSegments(string $uri): void
+    {
+        $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/' . $uri));
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function canHandleAFileNameStartingWithDots(): void
+    {
+        $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/https://example.com/..image.jpg'));
+
+        // Not a dot segment: validation passes (the file does not exist on the test source)
+        static::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
     }
 
     #[Test]

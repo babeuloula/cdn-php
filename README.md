@@ -198,6 +198,7 @@ SOURCES=img=another-site.com/secret-images, mysite.com, assets.example.org
 
 - An alias contains only letters, digits, `-` and `_`; a domain must contain a dot. `https://` and `www.` are removed from domains.
 - Watermark URLs (`wu`) must also come from an allowed domain.
+- **An alias path is a shortcut, not an access control.** `img=another-site.com/secret-images` allows the whole `another-site.com` domain: `https://cdn-php.loc/another-site.com/anything.png` works too. To keep files private, do not host them on an allowed domain (or enable [signed URLs](#signed-urls)). `.` and `..` path segments (even percent-encoded) are refused with `400`, so `/_img_/../` cannot climb out of the alias path.
 - Check a value before deploying it: `make check-sources SOURCES='img=another-site.com/secret-images, mysite.com'`.
 
 **Migrating from `ALLOWED_DOMAINS` / `DOMAINS_ALIASES`** (still supported, used only when `SOURCES` is empty): put every entry of both variables in `SOURCES`. The former alias order `domain/path=alias` is accepted too, so `DOMAINS_ALIASES` entries can be copied as they are; aliased domains no longer need to be repeated.

@@ -81,6 +81,23 @@ final class Cdn
         );
     }
 
+    private static function isValidSourceUri(string $uri): bool
+    {
+        if (false === filter_var($uri, \FILTER_VALIDATE_URL)) {
+            return false;
+        }
+
+        // Sources are fetched over HTTPS on the default port only
+        if (false === \in_array(parse_url($uri, \PHP_URL_PORT), [null, 443], true)) {
+            return false;
+        }
+
+        // `.` and `..` segments (even encoded) would let `_alias_/../` leave the alias path on the source server
+        $segments = explode('/', rawurldecode((string) parse_url($uri, \PHP_URL_PATH)));
+
+        return [] === array_intersect($segments, ['.', '..']);
+    }
+
     public function handleRequest(Request $request): Response
     {
         if (false === $request->isMethod(Request::METHOD_GET)) {
@@ -280,10 +297,7 @@ final class Cdn
             throw new EmptyUriException();
         }
 
-        // Sources are fetched over HTTPS on the default port only
-        if (false === filter_var($decoder->getUri(), \FILTER_VALIDATE_URL)
-            || false === \in_array(parse_url($decoder->getUri(), \PHP_URL_PORT), [null, 443], true)
-        ) {
+        if (false === self::isValidSourceUri($decoder->getUri())) {
             throw new InvalidUriException($decoder->getUri());
         }
 
