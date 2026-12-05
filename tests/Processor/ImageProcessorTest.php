@@ -74,6 +74,32 @@ class ImageProcessorTest extends TestCase
     }
 
     #[Test]
+    public function processedImageHasNoMetadata(): void
+    {
+        $source = new \Imagick();
+        $source->readImageBlob(static::getTestImageContent());
+        $source->setImageFormat('jpeg');
+        $source->commentImage('secret-comment');
+        $source->setImageProperty('exif:Artist', 'secret-artist');
+
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+        $adapter->write('meta.jpg', $source->getImageBlob(), new Config());
+        $source->clear();
+
+        /** @var ImageProcessor $imageProcessor */
+        $imageProcessor = $this->getContainer(ImageProcessor::class);
+
+        foreach ([[false, false], [false, true], [true, false]] as [$avif, $webp]) {
+            $resultPath = $imageProcessor->process('meta.jpg', QueryParams::fromArray([]), $avif, $webp);
+            $content = new Filesystem($adapter)->read($resultPath);
+
+            static::assertStringNotContainsString('secret-comment', $content);
+            static::assertStringNotContainsString('secret-artist', $content);
+        }
+    }
+
+    #[Test]
     public function canProcessAnimatedGif(): void
     {
         /** @var FilesystemAdapter $adapter */
