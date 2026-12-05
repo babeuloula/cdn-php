@@ -21,4 +21,9 @@ class FileNotFoundException extends CdnException
     {
         parent::__construct("File {$file} not found", code: Response::HTTP_NOT_FOUND, previous: $previous);
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'File not found.';
+    }
 }

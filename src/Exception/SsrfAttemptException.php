@@ -21,4 +21,9 @@ class SsrfAttemptException extends CdnException
     {
         parent::__construct("SSRF attempt blocked: {$url}", code: Response::HTTP_FORBIDDEN);
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'Source not allowed.';
+    }
 }

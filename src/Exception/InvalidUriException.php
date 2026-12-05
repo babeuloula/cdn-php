@@ -21,4 +21,9 @@ class InvalidUriException extends CdnException
     {
         parent::__construct('Invalid URI: ' . $uri, code: Response::HTTP_BAD_REQUEST);
     }
+
+    public function getPublicMessage(): string
+    {
+        return 'Invalid URI.';
+    }
 }

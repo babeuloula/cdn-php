@@ -64,10 +64,25 @@ final class Cdn
         $this->formatResolver = new OutputFormatResolver($avifEnabled, $webpEnabled);
     }
 
+    /**
+     * Plain text, so that a browser never renders an error message as HTML on the CDN domain.
+     */
+    public static function textResponse(string $content, int $status): Response
+    {
+        return new Response(
+            $content,
+            $status,
+            [
+                'Content-Type' => 'text/plain; charset=UTF-8',
+                'X-Content-Type-Options' => 'nosniff',
+            ],
+        );
+    }
+
     public function handleRequest(Request $request): Response
     {
         if (false === $request->isMethod(Request::METHOD_GET)) {
-            return new Response('Only GET request is supported.', Response::HTTP_METHOD_NOT_ALLOWED);
+            return self::textResponse('Only GET request is supported.', Response::HTTP_METHOD_NOT_ALLOWED);
         }
 
         $decoder = new UriDecoder($request->getRequestUri(), $this->domainsAliases);
@@ -75,9 +90,9 @@ final class Cdn
         try {
             $this->validate($decoder);
         } catch (EmptyUriException) {
-            return new Response($this->getWelcomeMessage(), Response::HTTP_OK);
+            return self::textResponse($this->getWelcomeMessage(), Response::HTTP_OK);
         } catch (CdnException $e) {
-            return new Response($e->getMessage(), $e->getCode());
+            return $this->errorResponse($e);
         }
 
         $signatureError = $this->validateSignature($request, $decoder);
@@ -139,7 +154,7 @@ final class Cdn
                 (string) $request->query->get('sig', ''),
             );
         } catch (CdnException $e) {
-            return new Response($e->getMessage(), $e->getCode());
+            return $this->errorResponse($e);
         }
 
         return null;
@@ -162,7 +177,7 @@ final class Cdn
                 $decoder->getParams()->version,
             );
         } catch (CdnException $e) {
-            return new Response($e->getMessage(), $e->getCode());
+            return $this->errorResponse($e);
         }
 
         if (true === $isImage) {
@@ -200,7 +215,7 @@ final class Cdn
                 ['message' => $e->getMessage(), 'exception' => $e],
             );
 
-            return new Response('Image processing failed.', Response::HTTP_INTERNAL_SERVER_ERROR);
+            return self::textResponse('Image processing failed.', Response::HTTP_INTERNAL_SERVER_ERROR);
         }
     }
 
@@ -217,8 +232,15 @@ final class Cdn
                 ['message' => $e->getMessage(), 'exception' => $e],
             );
 
-            return new Response('Static asset processing failed.', Response::HTTP_INTERNAL_SERVER_ERROR);
+            return self::textResponse('Static asset processing failed.', Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+    }
+
+    private function errorResponse(CdnException $exception): Response
+    {
+        $this->logger->notice('Request rejected: {message}', ['message' => $exception->getMessage()]);
+
+        return self::textResponse($exception->getPublicMessage(), $exception->getCode());
     }
 
     private function resolveForce(Request $request): bool
