@@ -177,8 +177,20 @@ final class Container
                 $this->get(self::KEY_FETCH_MAX_SIZE),
                 $this->get(self::KEY_FETCH_ALLOW_REDIRECTS),
                 $this->get(SsrfValidator::class),
+                $this->isAllowedHost(...),
             ),
         );
+    }
+
+    /**
+     * Redirect targets must stay on an allowed source (`www.` is ignored, as in SOURCES).
+     */
+    private function isAllowedHost(string $host): bool
+    {
+        /** @var string[] $allowedDomains */
+        $allowedDomains = $this->get(self::KEY_ALLOWED_DOMAINS);
+
+        return \in_array((string) preg_replace('#^www\.#i', '', $host), $allowedDomains, true);
     }
 
     private function bootStorage(): void

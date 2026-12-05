@@ -123,6 +123,14 @@ class CdnTest extends TestCase
     }
 
     #[Test]
+    public function cantHandleRequestWithAnExplicitPort(): void
+    {
+        $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/https://example.com:8443/image.jpg'));
+
+        static::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    }
+
+    #[Test]
     public function cantHandleRequestNotAllowedDomain(): void
     {
         $request = Request::create('http://mycdn.com/http://not-allowed.com/image.jpg');
