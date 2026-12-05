@@ -48,6 +48,7 @@ final class Container
     private const string KEY_FETCH_ALLOW_REDIRECTS = 'fetch_allow_redirects';
     private const string KEY_FORCE_TOKEN = 'force_token';
     private const string KEY_CORS_ALLOW_ORIGIN = 'cors_allow_origin';
+    private const string DEFAULT_CACHE_TTL = '31536000'; // 1 year
 
     /** @var array<string, mixed> */
     private array $container = [];
@@ -142,7 +143,8 @@ final class Container
         }
         $this->add(self::KEY_DOMAINS_ALIASES, $domainsAliases);
 
-        $this->add(self::KEY_ALLOWED_DOMAINS, explode(',', $this->getEnv('ALLOWED_DOMAINS') ?? ''));
+        $allowedDomains = array_map(trim(...), explode(',', $this->getEnv('ALLOWED_DOMAINS') ?? ''));
+        $this->add(self::KEY_ALLOWED_DOMAINS, array_values(array_filter($allowedDomains, static fn (string $domain) => '' !== $domain)));
     }
 
     private function bootHttpFetcher(): void
@@ -227,7 +229,7 @@ final class Container
 
     private function bootCache(): void
     {
-        $this->add(self::KEY_CACHE_TTL, (int) $this->getEnv('CACHE_TTL'));
+        $this->add(self::KEY_CACHE_TTL, (int) ($this->getEnv('CACHE_TTL') ?? self::DEFAULT_CACHE_TTL));
         $this->add(self::KEY_CORS_ALLOW_ORIGIN, $this->getEnv('CORS_ALLOW_ORIGIN') ?? '*');
         $this->add(
             Cache::class,
