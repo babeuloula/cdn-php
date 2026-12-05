@@ -19,6 +19,7 @@ use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
 use BaBeuloula\CdnPhp\Security\ImageSignature;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
+use League\Glide\Api\Api;
 use League\Glide\ServerFactory;
 use Psr\Log\LoggerInterface;
 
@@ -37,7 +38,25 @@ final class ImageProcessor
         private readonly int $jpegCompression,
         private readonly int $avifCompression,
         private readonly int $webpCompression,
+        private readonly int $avifSpeed = 8,
     ) {
+    }
+
+    /**
+     * Average color of a decoded image, as `#rrggbb` (the image itself is left untouched).
+     */
+    public static function dominantColorOf(\Imagick $image): ?string
+    {
+        try {
+            $pixel = clone $image;
+            $pixel->resizeImage(1, 1, \Imagick::FILTER_LANCZOS, 1);
+            $color = $pixel->getImagePixelColor(0, 0)->getColor();
+            $pixel->clear();
+
+            return \sprintf('#%02x%02x%02x', $color['r'], $color['g'], $color['b']);
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     private static function clampQuality(int $quality): int
@@ -54,19 +73,29 @@ final class ImageProcessor
         bool $outputAvif = false,
         bool $outputWebp = false,
     ): string {
+        return $this->processImage($path, $params, $outputAvif, $outputWebp)->content;
+    }
+
+    /**
+     * The encoded image and its dominant color.
+     */
+    public function processImage(
+        string $path,
+        QueryParams $params,
+        bool $outputAvif = false,
+        bool $outputWebp = false,
+    ): ProcessedImage {
         $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
         $content = $this->adapter->read($path);
         if (false === ImageSignature::isSupported($content)) {
             throw new UnsupportedImageException($path);
         }
 
-        if ('gif' === $extension) {
-            return $this->processAnimated($path, $content, $params, $outputWebp);
-        }
+        if ('gif' === $extension || 'webp' === $extension) {
+            // Animated WebP sources always stay WebP regardless of the Accept header
+            $blob = $this->processAnimated($path, $content, $params, 'webp' === $extension || $outputWebp);
 
-        // Animated WebP sources always stay WebP regardless of the Accept header
-        if ('webp' === $extension) {
-            return $this->processAnimated($path, $content, $params, true);
+            return new ProcessedImage($blob, $this->extractDominantColor($blob));
         }
 
         // Glide's own cache is not used: the result is returned and stored by the caller,
@@ -104,7 +133,15 @@ final class ImageProcessor
             ]
         );
 
-        return $server->getApi()->run($content, $glideParams);
+        $api = $server->getApi();
+        $encoder = new GlideEncoder($this->avifSpeed);
+        if ($api instanceof Api) {
+            $api->setEncoder($encoder);
+        }
+
+        $blob = $api->run($content, $glideParams);
+
+        return new ProcessedImage($blob, $encoder->dominantColor() ?? $this->extractDominantColor($blob));
     }
 
     /**
@@ -115,12 +152,8 @@ final class ImageProcessor
         try {
             $imagick = new \Imagick();
             $imagick->readImageBlob($image);
-            $imagick->resizeImage(1, 1, \Imagick::FILTER_LANCZOS, 1);
-            $pixel = $imagick->getImagePixelColor(0, 0);
-            $color = $pixel->getColor();
-            $imagick->clear();
 
-            return \sprintf('#%02x%02x%02x', $color['r'], $color['g'], $color['b']);
+            return self::dominantColorOf($imagick);
         } catch (\Throwable) {
             return null;
         }

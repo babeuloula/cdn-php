@@ -70,7 +70,8 @@ functions:
         layers:
             - ${bref-extra:imagick-php-85}
         timeout: 28 # in seconds (API Gateway has a timeout of 29 seconds)
-        memorySize: 2048
+        # Lambda CPU grows with memory: 3008 MB gives more CPU to ImageMagick for the first processing of an image
+        memorySize: 3008
         reservedConcurrency: ${param:reserved_concurrency}
         events:
             - http: 'GET /'
