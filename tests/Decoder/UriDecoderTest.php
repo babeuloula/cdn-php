@@ -100,4 +100,28 @@ class UriDecoderTest extends TestCase
 
         static::assertSame('https://ftp://example.com/image.jpg', $decoder->getUri());
     }
+
+    #[Test]
+    public function onlyStripsSchemeAndWwwAtTheStart(): void
+    {
+        $decoder = new UriDecoder('/https://www.example.com/img/www.logo.png?wu=https://example.com/w.png');
+
+        static::assertSame('https://example.com/img/www.logo.png?wu=https://example.com/w.png', $decoder->getUri());
+        static::assertSame('https://example.com/img/www.logo.png', $decoder->getImageUrl());
+    }
+
+    #[Test]
+    public function canStripACollapsedScheme(): void
+    {
+        static::assertSame('https://example.com/image.jpg', new UriDecoder('/https:/example.com/image.jpg')->getUri());
+        static::assertSame('https://example.com/image.jpg', new UriDecoder('/http://www.example.com/image.jpg')->getUri());
+    }
+
+    #[Test]
+    public function onlyReplacesTheAliasInTheFirstSegment(): void
+    {
+        $decoder = new UriDecoder('_ex_/images/_ex_/image.jpg', ['ex' => 'example.com/secret']);
+
+        static::assertSame('https://example.com/secret/images/_ex_/image.jpg', $decoder->getUri());
+    }
 }

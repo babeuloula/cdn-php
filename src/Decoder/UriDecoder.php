@@ -40,13 +40,16 @@ final class UriDecoder
         if (null === $this->finalUri) {
             $uri = ltrim($this->uri, '/');
 
+            // Only the first path segment can be an alias (`_alias_/path/to/image.jpg`)
             if (true === str_starts_with($uri, '_')) {
-                $domainAlias = trim(explode('/', $uri)[0], '_');
-                $domain = $this->domainsAliases[$domainAlias] ?? '';
-                $uri = str_replace("_{$domainAlias}_", $domain, $uri);
+                $segment = explode('/', $uri)[0];
+                $domain = $this->domainsAliases[trim($segment, '_')] ?? '';
+                $uri = $domain . substr($uri, \strlen($segment));
             }
 
-            $uri = str_replace(['www.', 'http://', 'http:/', 'https://', 'https:/'], '', $uri);
+            // Strip the scheme (a proxy may collapse `//` into `/`) and `www.` at the start only
+            $uri = (string) preg_replace('#^https?:/{1,2}#i', '', $uri);
+            $uri = (string) preg_replace('#^www\.#i', '', $uri);
 
             $this->finalUri = "https://$uri";
         }
