@@ -150,6 +150,7 @@ final class Cdn
         try {
             $this->urlSigner->verify(
                 $decoder->getImageUrl(),
+                $request->query->all(),
                 $request->query->getInt('expires'),
                 (string) $request->query->get('sig', ''),
             );
