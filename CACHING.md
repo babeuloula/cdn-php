@@ -18,10 +18,10 @@ The cache key is based on the full URL including query parameters (e.g. `?w=300&
 Your Lambda **must** return a `Cache-Control` header in every response, otherwise the cache layer will not store the response:
 
 ```
-Cache-Control: public, max-age=2592000
+Cache-Control: immutable, max-age=31536000, public
 ```
 
-Adjust `max-age` to your desired TTL in seconds (e.g. `2592000` = 30 days, `31536000` = 1 year).
+CDN PHP sends it with `CACHE_TTL` as `max-age` (`31536000` = 1 year by default). `immutable` tells browsers that a URL never changes (a new version gets a new `v` parameter), so they do not revalidate it on reload.
 
 ---
 
@@ -66,7 +66,11 @@ Go to **Cloudflare → Caching → Cache Rules → Create rule**:
 
 Click **Deploy**.
 
-### Step 4 — Verify
+### Step 4 — Enable Smart Tiered Cache
+
+**Caching** → **Tiered Cache** → enable **Tiered Cache** and pick **Smart Tiered Cache Topology** (free on every plan). Without it, every Cloudflare data center that does not have an image asks the Lambda for it; with it, they ask an upper-tier Cloudflare data center first, so far fewer requests reach the Lambda.
+
+### Step 5 — Verify
 
 ```bash
 # First request — Cache MISS (Lambda is invoked)
