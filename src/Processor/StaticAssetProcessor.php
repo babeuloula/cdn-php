@@ -61,11 +61,13 @@ final class StaticAssetProcessor
         ini_set('pcre.backtrack_limit', '100000');
         ini_set('pcre.recursion_limit', '500');
 
-        $minifier = new Minify\JS($content);
-        $minified = $minifier->minify();
-
-        ini_set('pcre.backtrack_limit', (string) $prevBacktrackLimit);
-        ini_set('pcre.recursion_limit', (string) $prevRecursionLimit);
+        try {
+            $minified = new Minify\JS($content)->minify();
+        } finally {
+            // Always restore the limits: the Lambda process is reused by the following requests
+            ini_set('pcre.backtrack_limit', (string) $prevBacktrackLimit);
+            ini_set('pcre.recursion_limit', (string) $prevRecursionLimit);
+        }
 
         if (\PREG_NO_ERROR !== preg_last_error()) {
             $this->logger->warning(

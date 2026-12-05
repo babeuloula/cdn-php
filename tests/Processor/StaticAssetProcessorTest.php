@@ -63,6 +63,18 @@ class StaticAssetProcessorTest extends TestCase
     }
 
     #[Test]
+    public function jsMinificationRestoresPcreLimits(): void
+    {
+        $backtrackLimit = \ini_get('pcre.backtrack_limit');
+        $recursionLimit = \ini_get('pcre.recursion_limit');
+
+        $this->processor->process(static::TEST_JS_FILENAME, 'js');
+
+        static::assertSame($backtrackLimit, \ini_get('pcre.backtrack_limit'));
+        static::assertSame($recursionLimit, \ini_get('pcre.recursion_limit'));
+    }
+
+    #[Test]
     public function canMinifyCssWithUppercaseExtension(): void
     {
         $result = $this->processor->process(static::TEST_CSS_FILENAME, 'CSS');
