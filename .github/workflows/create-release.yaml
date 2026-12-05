@@ -24,10 +24,10 @@ jobs:
 
         steps:
             -   name: Checkout
-                uses: actions/checkout@v4
+                uses: actions/checkout@v7
 
             -   name: Cache composer dependencies
-                uses: actions/cache@v4
+                uses: actions/cache@v6
                 with:
                     key: composer-release-${{ hashFiles('composer.json') }}-${{ hashFiles('composer.lock') }}
                     restore-keys: composer-release
@@ -58,7 +58,7 @@ jobs:
                     mv ./../latest.zip ./cdn-php-${{ github.ref_name }}.zip
 
             -   name: Add release ZIP
-                uses: softprops/action-gh-release@v2
+                uses: softprops/action-gh-release@v3
                 with:
                     files: |
                         build/cdn-php-${{ github.ref_name }}.zip
