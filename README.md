@@ -12,7 +12,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
 - **WebP & AVIF Support:** Converts images to WebP or AVIF format based on the client's `Accept` header (AVIF takes priority). Clients without WebP/AVIF get a PNG for PNG sources (transparency is kept) and a JPEG for every other format.
 - **Animated GIF Support:** Preserves all frames of animated GIFs through resize operations; converts to animated WebP on demand.
 - **EXIF Stripping:** Automatically removes EXIF metadata (GPS, device model…) from processed images to protect user privacy.
-- **Dominant Color Header:** Returns an `X-Dominant-Color: #rrggbb` header on image responses for use as a placeholder while the image loads.
+- **Dominant Color Header:** Returns an `X-Dominant-Color: #rrggbb` header on every raster image response (whatever the format, with or without `fm`) for use as a placeholder while the image loads. It is listed in `Access-Control-Expose-Headers`, so scripts on another origin can read it. Images cached before this header existed get their color computed on their first request.
 - **Static Asset Support:** Fetches, optimizes, and serves static files with proper cache headers:
   - **CSS & JS minification:** Automatically minifies `.css` and `.js` files.
   - **JSON minification:** Minifies `.json` and `.webmanifest` files.

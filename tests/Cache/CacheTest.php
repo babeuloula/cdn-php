@@ -117,6 +117,49 @@ class CacheTest extends TestCase
     }
 
     #[Test]
+    public function canComputeAMissingDominantColor(): void
+    {
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+        /** @var Storage $storage */
+        $storage = $this->getContainer(Storage::class);
+        static::assertFalse($storage->exists(static::TEST_FILENAME . '.color'));
+
+        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request(), varyAccept: false);
+
+        static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', (string) $response->headers->get('X-Dominant-Color'));
+        static::assertTrue($storage->exists(static::TEST_FILENAME . '.color'));
+    }
+
+    #[Test]
+    public function dominantColorAbsentWithoutImageProcessorNorSidecar(): void
+    {
+        /** @var Storage $storage */
+        $storage = $this->getContainer(Storage::class);
+        $cache = new Cache($storage, 3600, null);
+
+        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+
+        static::assertNull($response->headers->get('X-Dominant-Color'));
+        static::assertNull($response->headers->get('Access-Control-Expose-Headers'));
+    }
+
+    #[Test]
+    public function dominantColorAbsentForAFileThatIsNotAnImage(): void
+    {
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+        $adapter->write('broken.png', 'not an image', new Config());
+
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+
+        $response = $cache->createResponse('broken.png', false, false, new Request());
+
+        static::assertNull($response->headers->get('X-Dominant-Color'));
+    }
+
+    #[Test]
     public function canCreateANotModifiedResponse(): void
     {
         /** @var Cache $cache */
