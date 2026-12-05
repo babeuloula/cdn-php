@@ -86,7 +86,8 @@ final class Container
                 $this->get(LoggerInterface::class),
                 $this->get(self::KEY_FORCE_TOKEN),
                 $urlSigner,
-                $this->getEnv('APP_VERSION') ?? '',
+                // The version helps an attacker pick known vulnerabilities: only shown in debug
+                (true === filter_var($this->getEnv('APP_DEBUG') ?? '0', \FILTER_VALIDATE_BOOLEAN)) ? ($this->getEnv('APP_VERSION') ?? '') : '',
                 $this->get(self::KEY_AVIF_ENABLED),
                 $this->get(self::KEY_WEBP_ENABLED),
             ),

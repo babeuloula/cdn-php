@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ef9d5d446d813eb569d60666e3b1ae4c",
+    "content-hash": "035d521c7d3956797c847d7e475dee02",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -156,52 +156,6 @@
                 "source": "https://github.com/aws/aws-sdk-php/tree/3.412.0"
             },
             "time": "2026-12-04T19:04:16+00:00"
-        },
-        {
-            "name": "babeuloula/phpunit-coverage-checker",
-            "version": "v1.0.1",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/babeuloula/phpunit-coverage-checker.git",
-                "reference": "2ec4b25a89d6316e0371b5e1967a4a9043497297"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/babeuloula/phpunit-coverage-checker/zipball/2ec4b25a89d6316e0371b5e1967a4a9043497297",
-                "reference": "2ec4b25a89d6316e0371b5e1967a4a9043497297",
-                "shasum": ""
-            },
-            "require": {
-                "ext-simplexml": "*",
-                "php": ">=7.1"
-            },
-            "bin": [
-                "bin/coverage-checker"
-            ],
-            "type": "library",
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "BaBeuloula",
-                    "email": "info@babeuloula.fr"
-                }
-            ],
-            "description": "PhpUnit coverage checker, fail if coverage goes below a threshold",
-            "keywords": [
-                "BaBeuloula",
-                "checker",
-                "coverage",
-                "phpunit",
-                "threshold"
-            ],
-            "support": {
-                "issues": "https://github.com/babeuloula/phpunit-coverage-checker/issues",
-                "source": "https://github.com/babeuloula/phpunit-coverage-checker/tree/v1.0.1"
-            },
-            "time": "2021-07-12T12:41:04+00:00"
         },
         {
             "name": "bref/bref",
@@ -3399,6 +3353,52 @@
         }
     ],
     "packages-dev": [
+        {
+            "name": "babeuloula/phpunit-coverage-checker",
+            "version": "v1.0.1",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/babeuloula/phpunit-coverage-checker.git",
+                "reference": "2ec4b25a89d6316e0371b5e1967a4a9043497297"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/babeuloula/phpunit-coverage-checker/zipball/2ec4b25a89d6316e0371b5e1967a4a9043497297",
+                "reference": "2ec4b25a89d6316e0371b5e1967a4a9043497297",
+                "shasum": ""
+            },
+            "require": {
+                "ext-simplexml": "*",
+                "php": ">=7.1"
+            },
+            "bin": [
+                "bin/coverage-checker"
+            ],
+            "type": "library",
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "BaBeuloula",
+                    "email": "info@babeuloula.fr"
+                }
+            ],
+            "description": "PhpUnit coverage checker, fail if coverage goes below a threshold",
+            "keywords": [
+                "BaBeuloula",
+                "checker",
+                "coverage",
+                "phpunit",
+                "threshold"
+            ],
+            "support": {
+                "issues": "https://github.com/babeuloula/phpunit-coverage-checker/issues",
+                "source": "https://github.com/babeuloula/phpunit-coverage-checker/tree/v1.0.1"
+            },
+            "time": "2021-07-12T12:41:04+00:00"
+        },
         {
             "name": "clue/ndjson-react",
             "version": "v1.3.0",
