@@ -23,6 +23,12 @@ use Psr\Log\LoggerInterface;
 
 final class ImageProcessor
 {
+    /**
+     * Intervention Image switches the WebP encoder to lossless mode when quality is 100,
+     * which produces files several times larger than the JPEG fallback. Cap it below that.
+     */
+    public const int MAX_WEBP_QUALITY = 95;
+
     public function __construct(
         private readonly FilesystemAdapter $adapter,
         private readonly UrlFilesystemAdapter $urlFilesystemAdapter,
@@ -31,6 +37,11 @@ final class ImageProcessor
         private readonly int $avifCompression,
         private readonly int $webpCompression,
     ) {
+    }
+
+    private static function clampQuality(int $quality): int
+    {
+        return max(1, min(100, $quality));
     }
 
     public function process(
@@ -62,9 +73,9 @@ final class ImageProcessor
         );
 
         $quality = match (true) {
-            $outputAvif => $this->avifCompression,
-            $outputWebp => $this->webpCompression,
-            default => $this->jpegCompression,
+            $outputAvif => self::clampQuality($this->avifCompression),
+            $outputWebp => min(self::clampQuality($this->webpCompression), self::MAX_WEBP_QUALITY),
+            default => self::clampQuality($this->jpegCompression),
         };
         $glideParams = [...$params->toArray(), 'q' => $quality];
 

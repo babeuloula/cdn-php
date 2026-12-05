@@ -76,9 +76,9 @@ The app is configured entirely via environment variables (see `.env`):
 | `DOMAINS_ALIASES`                                                         | Domain aliases, e.g. `example.com/secret=ex`                                   |
 | `STORAGE_DRIVER`                                                          | `local` or `s3`                                                                |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | S3 config                                                                      |
-| `AVIF_COMPRESSION`                                                        | AVIF quality (0–100), default 85                                               |
-| `JPEG_COMPRESSION`                                                        | JPEG quality (0–100), default 75                                               |
-| `WEBP_COMPRESSION`                                                        | WebP quality (0–100), default 75                                               |
+| `AVIF_COMPRESSION`                                                        | AVIF quality (1–100), default 85                                               |
+| `JPEG_COMPRESSION`                                                        | JPEG quality (1–100), default 75                                               |
+| `WEBP_COMPRESSION`                                                        | WebP quality (1–95), default 75; capped at 95 because 100 means lossless WebP  |
 | `AVIF_ENABLED`                                                            | `true`/`false` — enable AVIF output when browser supports it (default: `true`) |
 | `WEBP_ENABLED`                                                            | `true`/`false` — enable WebP output when browser supports it (default: `true`) |
 | `CACHE_TTL`                                                               | HTTP cache TTL in seconds (default: 1 year)                                    |
