@@ -51,6 +51,7 @@ make deploy-prod      # Deploy to production on AWS
 - `src/Processor/ImageProcessor.php` - ImageMagick transformations
 - `src/Processor/StaticAssetProcessor.php` - CSS/JS minification (matthiasmullie/minify); font/SVG/ICO passthrough
 - `src/Processor/PathProcessor.php` - cache key generation
+- `src/Format/OutputFormatResolver.php` - picks AVIF/WebP/base output from `fm` or the `Accept` header, and whether `Vary: Accept` is needed
 - `src/Decoder/UriDecoder.php` - URL and query param parsing
 - `src/Cache/Cache.php` - HTTP response and cache headers
 - `src/Dto/QueryParams.php` - immutable DTO for request parameters: image transformations (`w`, `h`, watermark) and cache versioning (`v`)
@@ -95,6 +96,7 @@ The app is configured entirely via environment variables (see `.env`):
 | `ws`      | Watermark size % (default: 75)                                          |
 | `wo`      | Watermark opacity % (default: 50)                                       |
 | `v`       | Cache version — changes the MD5 hash without altering the source URL   |
+| `fm`      | Output format `avif`/`webp`/`jpg` (images only); overrides `Accept`, no `Vary` |
 
 In production, secrets are pulled from AWS SSM Parameter Store (see `serverless.yml`). Local dev uses MinIO (S3-compatible) on port 9001.
 

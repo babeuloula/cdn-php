@@ -16,10 +16,22 @@ namespace BaBeuloula\CdnPhp\Tests\Dto;
 use BaBeuloula\CdnPhp\Dto\QueryParams;
 use BaBeuloula\CdnPhp\Enum\WatermarkPosition;
 use BaBeuloula\CdnPhp\Tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 
 class QueryParamsTest extends TestCase
 {
+    public static function formatProvider(): \Generator
+    {
+        yield 'avif' => ['avif', QueryParams::FORMAT_AVIF];
+        yield 'webp uppercase' => ['WEBP', QueryParams::FORMAT_WEBP];
+        yield 'jpg' => ['jpg', QueryParams::FORMAT_BASE];
+        yield 'jpeg' => ['jpeg', QueryParams::FORMAT_BASE];
+        yield 'png' => ['png', QueryParams::FORMAT_BASE];
+        yield 'unknown' => ['gif', null];
+        yield 'empty' => ['', null];
+    }
+
     #[Test]
     public function canGetWatermarkSize(): void
     {
@@ -112,5 +124,19 @@ class QueryParamsTest extends TestCase
                 ]
             )->toArray()
         );
+    }
+
+    #[Test]
+    #[DataProvider('formatProvider')]
+    public function canNormalizeFormat(string $value, ?string $expected): void
+    {
+        static::assertSame($expected, QueryParams::fromArray(['fm' => $value])->format);
+    }
+
+    #[Test]
+    public function formatIsNotPartOfTheProcessingParameters(): void
+    {
+        static::assertArrayNotHasKey('fm', QueryParams::fromArray(['w' => 100, 'fm' => 'avif'])->toArray());
+        static::assertNull(QueryParams::fromArray([])->format);
     }
 }
