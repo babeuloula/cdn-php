@@ -28,12 +28,16 @@ final class Storage
     ) {
     }
 
-    public function fetchFile(string $url, string $domain, bool $force = false): string
+    /**
+     * @param ?string $version cache version (`v`): a new version stores and fetches a new copy of the original
+     */
+    public function fetchFile(string $url, string $domain, bool $force = false, ?string $version = null): string
     {
         $this->logger->debug('Fetching file: {url}', ['url' => $url]);
 
         $extension = pathinfo($url, \PATHINFO_EXTENSION);
-        $filename = md5($url) . '.' . $extension;
+        $hashInput = (null !== $version) ? "{$url}:v={$version}" : $url;
+        $filename = md5($hashInput) . '.' . $extension;
         $path = \sprintf(
             '%s/original/%s',
             $domain,

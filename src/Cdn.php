@@ -155,7 +155,12 @@ final class Cdn
         bool $force,
     ): ?Response {
         try {
-            $originalPath = $this->storage->fetchFile($decoder->getImageUrl(), $decoder->getDomain(), $force);
+            $originalPath = $this->storage->fetchFile(
+                $decoder->getImageUrl(),
+                $decoder->getDomain(),
+                $force,
+                $decoder->getParams()->version,
+            );
         } catch (CdnException $e) {
             return new Response($e->getMessage(), $e->getCode());
         }
