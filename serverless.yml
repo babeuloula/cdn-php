@@ -76,8 +76,12 @@ functions:
         memorySize: 3008
         reservedConcurrency: ${param:reserved_concurrency}
         events:
+            # REST API: currently mapped to the cdn.babeuloula.fr custom domain. Removed once the domain is switched
+            # to the HTTP API below (see "Switching to the HTTP API" in the README).
             - http: 'GET /'
             - http: 'GET /{proxy+}'
+            # HTTP API: less latency added by API Gateway, and cheaper. Every method reaches the CDN, which answers 405.
+            - httpApi: '*'
             - schedule:
                 rate: rate(5 minutes)
                 input:

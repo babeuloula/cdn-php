@@ -355,6 +355,21 @@ Before creating it, make sure every client of the CDN signs its URLs (e.g. the S
 
 To read the secret when the Lambda starts instead of at deploy time, use `bref-ssm:/cdn-php/${sls:stage}/signature-secret` (see [Sources](#sources-allowed-domains-and-aliases) for the `bref/secrets-loader` and IAM setup); the parameter must then exist, or the cold start fails.
 
+### Switching to the HTTP API
+
+`serverless.yml` declares both the REST API (`http` events) and the HTTP API (`httpApi`): the HTTP API adds less latency and costs about 70% less. Both serve the same function; the custom domain decides which one receives the traffic. To switch without downtime:
+
+1. Deploy: the HTTP API is created next to the REST API. Note its id (`aws apigatewayv2 get-apis --query "Items[?Name=='prod-cdn-php'].ApiId"`).
+2. Check it directly: `curl -I "https://<api-id>.execute-api.eu-west-3.amazonaws.com/<source>/<image>?w=300"`.
+3. Move the custom domain (a few seconds; a cache in front keeps serving its hits meanwhile):
+   ```bash
+   aws apigateway delete-base-path-mapping --domain-name cdn.example.com --base-path '(none)'
+   aws apigatewayv2 create-api-mapping --domain-name cdn.example.com --api-id <api-id> --stage '$default'
+   ```
+4. Remove the `http` events and the `provider.apiGateway` block from `serverless.yml`, then deploy again: the REST API is deleted.
+
+To roll back before step 4: delete the API mapping (`aws apigatewayv2 delete-api-mapping`) and create the base path mapping again (`aws apigateway create-base-path-mapping --domain-name cdn.example.com --rest-api-id <rest-api-id> --stage prod`).
+
 ### Concurrency and rate limiting
 
 `serverless.yml` reserves `reserved_concurrency` (default 200) executions for the function: a flood of uncached variants cannot scale beyond it (requests above it get `503`/`429`), which caps the bill and leaves the rest of the account's concurrency to other functions. Raise it with the `reserved_concurrency` param if legitimate peaks get close to it (check the `ConcurrentExecutions` metric).
