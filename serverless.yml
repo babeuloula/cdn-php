@@ -7,6 +7,9 @@ params:
         avif_enabled: 'true'
         webp_enabled: 'true'
         cors_allow_origin: '*'
+        # Maximum simultaneous executions: caps the cost of a flood of uncached variants and keeps
+        # the rest of the account's concurrency available (peak observed in prod: ~45)
+        reserved_concurrency: 200
 
     prod:
         app_debug: 0
@@ -68,6 +71,7 @@ functions:
             - ${bref-extra:imagick-php-85}
         timeout: 28 # in seconds (API Gateway has a timeout of 29 seconds)
         memorySize: 2048
+        reservedConcurrency: ${param:reserved_concurrency}
         events:
             - http: 'GET /'
             - http: 'GET /{proxy+}'
