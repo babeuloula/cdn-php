@@ -209,6 +209,8 @@ final class Cdn
             }
 
             return null;
+        } catch (CdnException $e) {
+            return $this->errorResponse($e);
         } catch (\Throwable $e) {
             $this->logger->error(
                 'Image processing failed: {message}',

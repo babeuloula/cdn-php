@@ -10,6 +10,7 @@ services:
             HANDLER: public/index.php
             BREF_BINARY_RESPONSES: 1
             COMPOSER_HOME: /var/task/.cache/composer
+            MAGICK_CONFIGURE_PATH: /var/task/config/imagemagick
         ports: [ '${CDN_PHP_PORT:-8000}:8000' ]
         volumes:
             - ..:/var/task
