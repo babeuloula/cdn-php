@@ -5,7 +5,6 @@
     "require": {
         "php": ">=8.5",
         "ext-imagick": "*",
-        "babeuloula/phpunit-coverage-checker": "^1.0",
         "bref/bref": "^3.0.17",
         "bref/extra-php-extensions": "^3.0",
         "bref/logger": "^3.0",
@@ -22,6 +21,7 @@
         "symfony/translation-contracts": "^3.7"
     },
     "require-dev": {
+        "babeuloula/phpunit-coverage-checker": "^1.0",
         "friendsofphp/php-cs-fixer": "^3.95",
         "league/flysystem-memory": "^3.31",
         "phpmd/phpmd": "^3.0",
