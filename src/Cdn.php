@@ -86,7 +86,7 @@ final class Cdn
 
         $pathProcessor = new PathProcessor($decoder, $isImage);
 
-        [$supportAvif, $supportWebp] = $this->detectOutputFormat($request, $isImage);
+        [$supportAvif, $supportWebp] = $this->detectOutputFormat($request, $extension, $isImage);
 
         $cachedPath = $pathProcessor->getPath($supportAvif, $supportWebp);
         $force = $this->resolveForce($request);
@@ -112,7 +112,13 @@ final class Cdn
 
         $this->logger->debug('Serve: {cachedPath}', ['cachedPath' => $cachedPath]);
 
-        return $this->cache->createResponse($cachedPath, $supportAvif, $supportWebp, $request, varyAccept: $isImage);
+        return $this->cache->createResponse(
+            $cachedPath,
+            $supportAvif,
+            $supportWebp,
+            $request,
+            varyAccept: $this->dependsOnAcceptHeader($extension, $isImage),
+        );
     }
 
     private function validateSignature(Request $request, UriDecoder $decoder): ?Response
@@ -208,20 +214,35 @@ final class Cdn
     /**
      * @return array{bool, bool}
      */
-    private function detectOutputFormat(Request $request, bool $isImage): array
+    private function detectOutputFormat(Request $request, string $extension, bool $isImage): array
     {
-        if (false === $isImage) {
+        // WebP sources are always served as WebP: the stored variant keeps its own extension
+        if (false === $isImage || 'webp' === $extension) {
             return [false, false];
         }
 
-        $outputAvif = true === $this->avifEnabled ? $this->supportsAvif($request) : false;
-        $outputWebp = true === $this->webpEnabled ? $this->supportsWebp($request) : false;
+        // Animated GIFs can only be served as GIF or animated WebP, never AVIF
+        $outputAvif = 'gif' !== $extension && true === $this->avifEnabled && $this->supportsAvif($request);
+        $outputWebp = true === $this->webpEnabled && $this->supportsWebp($request);
 
         return match (true) {
             $outputAvif => [true, false],
             $outputWebp => [false, true],
             default => [false, false],
         };
+    }
+
+    private function dependsOnAcceptHeader(string $extension, bool $isImage): bool
+    {
+        if (false === $isImage || 'webp' === $extension) {
+            return false;
+        }
+
+        if ('gif' === $extension) {
+            return $this->webpEnabled;
+        }
+
+        return $this->avifEnabled || $this->webpEnabled;
     }
 
     private function supportsAvif(Request $request): bool

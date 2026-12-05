@@ -538,6 +538,66 @@ class CdnTest extends TestCase
         static::assertSame('image/webp', $response->headers->get('Content-Type'));
     }
 
+    #[Test]
+    public function gifIsNeverServedAsAvif(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_GIF_BASE_URI);
+        $request->headers->set('Accept', 'image/avif,*/*');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertSame('image/gif', $response->headers->get('Content-Type'));
+        static::assertSame('image/gif', $this->getContentMimeType($response));
+    }
+
+    #[Test]
+    public function gifIsServedAsWebpWhenAvifAndWebpAreAccepted(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_GIF_BASE_URI);
+        $request->headers->set('Accept', 'image/avif,image/webp,*/*');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame('image/webp', $response->headers->get('Content-Type'));
+        static::assertSame('image/webp', $this->getContentMimeType($response));
+        static::assertSame('Accept', $response->headers->get('Vary'));
+    }
+
+    #[Test]
+    public function webpSourceIsServedAsWebpWithoutVary(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_ANIMATED_WEBP_BASE_URI);
+        $request->headers->set('Accept', 'image/avif,*/*');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame('image/webp', $response->headers->get('Content-Type'));
+        static::assertSame('image/webp', $this->getContentMimeType($response));
+        static::assertNull($response->headers->get('Vary'));
+    }
+
+    #[Test]
+    public function noVaryWhenAvifAndWebpAreDisabled(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI);
+        $request->headers->set('Accept', 'image/avif,image/webp,*/*');
+
+        $response = $this->getCdnWithFormats(avifEnabled: false, webpEnabled: false)->handleRequest($request);
+
+        static::assertSame('image/jpeg', $response->headers->get('Content-Type'));
+        static::assertNull($response->headers->get('Vary'));
+    }
+
+    private function getContentMimeType(Response $response): string
+    {
+        ob_start();
+        $response->sendContent();
+        $content = (string) ob_get_clean();
+
+        return (string) new \finfo(\FILEINFO_MIME_TYPE)->buffer($content);
+    }
+
     private function getCdnWithSignatureSecret(string $secret): Cdn
     {
         return new Cdn(
