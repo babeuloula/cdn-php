@@ -14,7 +14,9 @@ declare(strict_types=1);
 namespace BaBeuloula\CdnPhp\Processor;
 
 use BaBeuloula\CdnPhp\Dto\QueryParams;
+use BaBeuloula\CdnPhp\Exception\UnsupportedImageException;
 use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
+use BaBeuloula\CdnPhp\Security\ImageSignature;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Glide\ServerFactory;
@@ -53,14 +55,18 @@ final class ImageProcessor
         bool $outputWebp = false,
     ): string {
         $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
+        $content = $this->adapter->read($path);
+        if (false === ImageSignature::isSupported($content)) {
+            throw new UnsupportedImageException($path);
+        }
 
         if ('gif' === $extension) {
-            return $this->processAnimated($path, $params, $outputWebp);
+            return $this->processAnimated($path, $content, $params, $outputWebp);
         }
 
         // Animated WebP sources always stay WebP regardless of the Accept header
         if ('webp' === $extension) {
-            return $this->processAnimated($path, $params, true);
+            return $this->processAnimated($path, $content, $params, true);
         }
 
         // Glide's own cache is not used: the result is returned and stored by the caller,
@@ -98,7 +104,7 @@ final class ImageProcessor
             ]
         );
 
-        return $server->getApi()->run($this->adapter->read($path), $glideParams);
+        return $server->getApi()->run($content, $glideParams);
     }
 
     /**
@@ -120,10 +126,8 @@ final class ImageProcessor
         }
     }
 
-    private function processAnimated(string $path, QueryParams $params, bool $outputWebp = false): string
+    private function processAnimated(string $path, string $content, QueryParams $params, bool $outputWebp = false): string
     {
-        $content = $this->adapter->read($path);
-
         $imagick = new \Imagick();
         $imagick->readImageBlob($content);
         $animation = $imagick->coalesceImages();

@@ -52,6 +52,8 @@ provider:
         minimumCompressionSize: 1024 # GZIP responses larger than 1 KB
     environment:
         BREF_BINARY_RESPONSES: '1'
+        # ImageMagick security policy (allowed formats, resource limits): config/imagemagick/policy.xml
+        MAGICK_CONFIGURE_PATH: /var/task/config/imagemagick
 
 plugins:
     - ./vendor/bref/bref

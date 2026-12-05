@@ -282,7 +282,9 @@ class CdnTest extends TestCase
 
         $response = $this->cdn->handleRequest($request);
 
-        static::assertSame(Response::HTTP_INTERNAL_SERVER_ERROR, $response->getStatusCode());
+        // Never handed to ImageMagick: the content is not a supported image
+        static::assertSame(Response::HTTP_UNSUPPORTED_MEDIA_TYPE, $response->getStatusCode());
+        static::assertSame('Unsupported image format.', $response->getContent());
     }
 
     #[Test]
