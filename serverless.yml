@@ -23,6 +23,8 @@ params:
         webp_compression: ${ssm:/cdn-php/prod/webp-compression}
         avif_compression: ${ssm:/cdn-php/prod/avif-compression}
         force_token: ${ssm:/cdn-php/prod/force-token}
+        # URL signing: enabled as soon as the SSM parameter exists, disabled (empty) until then
+        signature_secret: ${ssm:/cdn-php/prod/signature-secret, ''}
 
     dev:
         app_debug: 1
@@ -39,6 +41,7 @@ params:
         webp_compression: ${ssm:/cdn-php/dev/webp-compression}
         avif_compression: ${ssm:/cdn-php/dev/avif-compression}
         force_token: ${ssm:/cdn-php/dev/force-token}
+        signature_secret: ${ssm:/cdn-php/dev/signature-secret, ''}
 
 provider:
     name: aws
@@ -74,6 +77,7 @@ functions:
             FETCH_TIMEOUT: 10
             FETCH_MAX_SIZE: 52428800
             FORCE_TOKEN: ${param:force_token}
+            SIGNATURE_SECRET: ${param:signature_secret}
             FETCH_ALLOW_REDIRECTS: 0
             APP_DEBUG: ${param:app_debug}
             CACHE_TTL: ${param:cache_ttl}

@@ -329,13 +329,15 @@ https://cdn.mysite.com/https://www.mysite.com/uploads/photo.jpg
 
 > **Important:** `SIGNATURE_SECRET` must be kept server-side only. Never expose it in front-end code or public repositories.
 
-**On AWS (serverless.yml):** `SIGNATURE_SECRET` is not wired by default, so signing is disabled on the Lambda. To enable it, create a SecureString SSM parameter (e.g. `/cdn-php/prod/signature-secret`) and add it to the function environment, either resolved at deploy time:
+**On AWS (serverless.yml):** `SIGNATURE_SECRET` is read from the SSM parameter `/cdn-php/<stage>/signature-secret`, with an empty fallback: signing stays disabled while the parameter does not exist, and is enabled at the next deployment once it does. Create it as a SecureString:
 
-```yaml
-SIGNATURE_SECRET: ${ssm:/cdn-php/${sls:stage}/signature-secret}
+```bash
+aws ssm put-parameter --type SecureString --name /cdn-php/prod/signature-secret --value "$(openssl rand -hex 32)"
 ```
 
-or read when the Lambda starts (`bref-ssm:/cdn-php/${sls:stage}/signature-secret`, see [Sources](#sources-allowed-domains-and-aliases) for the `bref/secrets-loader` and IAM setup). Deploy only once the parameter exists: a missing parameter makes the deployment (or the cold start) fail.
+Before creating it, make sure every client of the CDN signs its URLs (e.g. the Symfony bundle with `cdn_secret_key` set to the same value): once signing is enabled, unsigned requests get `403 Forbidden`.
+
+To read the secret when the Lambda starts instead of at deploy time, use `bref-ssm:/cdn-php/${sls:stage}/signature-secret` (see [Sources](#sources-allowed-domains-and-aliases) for the `bref/secrets-loader` and IAM setup); the parameter must then exist, or the cold start fails.
 
 ### Compression (GZIP)
 
