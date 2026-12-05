@@ -589,6 +589,62 @@ class CdnTest extends TestCase
         static::assertNull($response->headers->get('Vary'));
     }
 
+    #[Test]
+    public function explicitFormatWinsOverAcceptHeader(): void
+    {
+        $cases = [
+            ['avif', '', 'image/avif'],
+            ['webp', 'image/avif,image/webp,*/*', 'image/webp'],
+            ['jpg', 'image/avif,image/webp,*/*', 'image/jpeg'],
+        ];
+
+        foreach ($cases as [$format, $accept, $expected]) {
+            $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?fm=' . $format);
+            $request->headers->set('Accept', $accept);
+
+            $response = $this->cdn->handleRequest($request);
+
+            static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+            static::assertSame($expected, $response->headers->get('Content-Type'), "fm={$format}");
+            static::assertSame($expected, $this->getContentMimeType($response), "fm={$format}");
+            static::assertNull($response->headers->get('Vary'), "fm={$format}");
+        }
+    }
+
+    #[Test]
+    public function explicitAvifFallsBackToWebpWhenAvifIsDisabled(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?fm=avif');
+
+        $response = $this->getCdnWithFormats(avifEnabled: false, webpEnabled: true)->handleRequest($request);
+
+        static::assertSame('image/webp', $response->headers->get('Content-Type'));
+        static::assertNull($response->headers->get('Vary'));
+    }
+
+    #[Test]
+    public function explicitAvifServesAnimatedWebpForGif(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_GIF_BASE_URI . '?fm=avif');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame('image/webp', $response->headers->get('Content-Type'));
+        static::assertSame('image/webp', $this->getContentMimeType($response));
+    }
+
+    #[Test]
+    public function unknownFormatFallsBackToAcceptNegotiation(): void
+    {
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?fm=bmp');
+        $request->headers->set('Accept', 'image/webp,*/*');
+
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame('image/webp', $response->headers->get('Content-Type'));
+        static::assertSame('Accept', $response->headers->get('Vary'));
+    }
+
     private function getContentMimeType(Response $response): string
     {
         ob_start();

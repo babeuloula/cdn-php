@@ -20,6 +20,7 @@ use BaBeuloula\CdnPhp\Exception\EmptyUriException;
 use BaBeuloula\CdnPhp\Exception\InvalidUriException;
 use BaBeuloula\CdnPhp\Exception\NotAllowedDomainException;
 use BaBeuloula\CdnPhp\Exception\NotSupportedExtensionException;
+use BaBeuloula\CdnPhp\Format\OutputFormatResolver;
 use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Processor\PathProcessor;
 use BaBeuloula\CdnPhp\Processor\StaticAssetProcessor;
@@ -40,6 +41,8 @@ final class Cdn
         'xml', 'json', 'webmanifest', 'txt', 'map', 'wasm',
     ];
 
+    private readonly OutputFormatResolver $formatResolver;
+
     /**
      * @param string[] $allowedDomains
      * @param string[] $domainsAliases
@@ -55,9 +58,10 @@ final class Cdn
         private readonly string $forceToken = '',
         private readonly ?UrlSigner $urlSigner = null,
         private readonly string $appVersion = '',
-        private readonly bool $avifEnabled = true,
-        private readonly bool $webpEnabled = true,
+        bool $avifEnabled = true,
+        bool $webpEnabled = true,
     ) {
+        $this->formatResolver = new OutputFormatResolver($avifEnabled, $webpEnabled);
     }
 
     public function handleRequest(Request $request): Response
@@ -86,7 +90,8 @@ final class Cdn
 
         $pathProcessor = new PathProcessor($decoder, $isImage);
 
-        [$supportAvif, $supportWebp] = $this->detectOutputFormat($request, $extension, $isImage);
+        $format = $decoder->getParams()->format;
+        [$supportAvif, $supportWebp] = $this->formatResolver->resolve($request, $extension, $isImage, $format);
 
         $cachedPath = $pathProcessor->getPath($supportAvif, $supportWebp);
         $force = $this->resolveForce($request);
@@ -117,7 +122,7 @@ final class Cdn
             $supportAvif,
             $supportWebp,
             $request,
-            varyAccept: $this->dependsOnAcceptHeader($extension, $isImage),
+            varyAccept: $this->formatResolver->variesOnAccept($extension, $isImage, $format),
         );
     }
 
@@ -209,50 +214,6 @@ final class Cdn
 
             return new Response('Static asset processing failed.', Response::HTTP_INTERNAL_SERVER_ERROR);
         }
-    }
-
-    /**
-     * @return array{bool, bool}
-     */
-    private function detectOutputFormat(Request $request, string $extension, bool $isImage): array
-    {
-        // WebP sources are always served as WebP: the stored variant keeps its own extension
-        if (false === $isImage || 'webp' === $extension) {
-            return [false, false];
-        }
-
-        // Animated GIFs can only be served as GIF or animated WebP, never AVIF
-        $outputAvif = 'gif' !== $extension && true === $this->avifEnabled && $this->supportsAvif($request);
-        $outputWebp = true === $this->webpEnabled && $this->supportsWebp($request);
-
-        return match (true) {
-            $outputAvif => [true, false],
-            $outputWebp => [false, true],
-            default => [false, false],
-        };
-    }
-
-    private function dependsOnAcceptHeader(string $extension, bool $isImage): bool
-    {
-        if (false === $isImage || 'webp' === $extension) {
-            return false;
-        }
-
-        if ('gif' === $extension) {
-            return $this->webpEnabled;
-        }
-
-        return $this->avifEnabled || $this->webpEnabled;
-    }
-
-    private function supportsAvif(Request $request): bool
-    {
-        return true === str_contains((string) $request->headers->get('Accept'), 'image/avif');
-    }
-
-    private function supportsWebp(Request $request): bool
-    {
-        return true === str_contains((string) $request->headers->get('Accept'), 'image/webp');
     }
 
     private function resolveForce(Request $request): bool

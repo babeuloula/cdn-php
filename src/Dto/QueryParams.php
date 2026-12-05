@@ -24,6 +24,11 @@ final class QueryParams
     public const string PARAM_WATERMARK_SIZE = 'ws';
     public const string PARAM_WATERMARK_OPACITY = 'wo';
     public const string PARAM_VERSION = 'v';
+    public const string PARAM_FORMAT = 'fm';
+    public const string FORMAT_AVIF = 'avif';
+    public const string FORMAT_WEBP = 'webp';
+    /** Base format of the source: PNG for PNG sources, JPEG otherwise */
+    public const string FORMAT_BASE = 'base';
     public const int MAX_DIMENSION = 5000;
 
     public readonly ?string $watermarkUrl;
@@ -38,6 +43,7 @@ final class QueryParams
         int $watermarkSize,
         int $watermarkOpacity,
         public readonly ?string $version = null,
+        public readonly ?string $format = null,
     ) {
         $this->watermarkUrl = (true === str_contains((string) $watermarkUrl, '://'))
             ? (explode('://', (string) $watermarkUrl)[1] ?? null)
@@ -74,7 +80,22 @@ final class QueryParams
             empty($query[self::PARAM_WATERMARK_SIZE]) ? 75 : ((int) $query[self::PARAM_WATERMARK_SIZE]),
             empty($query[self::PARAM_WATERMARK_OPACITY]) ? 50 : ((int) $query[self::PARAM_WATERMARK_OPACITY]),
             empty($query[self::PARAM_VERSION]) ? null : ((string) $query[self::PARAM_VERSION]),
+            self::normalizeFormat($query[self::PARAM_FORMAT] ?? null),
         );
+    }
+
+    /**
+     * `fm` forces the output format instead of negotiating it on the Accept header.
+     * Unknown values are ignored so that the request falls back to negotiation.
+     */
+    private static function normalizeFormat(int|string|null $format): ?string
+    {
+        return match (strtolower(trim((string) $format))) {
+            'avif' => self::FORMAT_AVIF,
+            'webp' => self::FORMAT_WEBP,
+            'jpg', 'jpeg', 'png' => self::FORMAT_BASE,
+            default => null,
+        };
     }
 
     /** @return array<string, int|string> */

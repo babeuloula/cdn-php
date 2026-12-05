@@ -31,6 +31,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
   - `wp` (watermark position, default: center)
   - `ws` (watermark size percentage, default: 75%)
   - `wo` (watermark opacity percentage, default: 50%)
+- **Explicit Output Format:** Add `?fm=avif`, `?fm=webp` or `?fm=jpg` to choose the format instead of negotiating it on the `Accept` header. `fm=jpg` (or `jpeg`, `png`) returns the base format: PNG for PNG sources, JPEG otherwise. `fm=avif` falls back to WebP, then to the base format, when AVIF is disabled or not possible (animated GIF). With `fm`, the response has no `Vary: Accept`, so every format has its own URL and its own cache entry. See [Image formats and caches](CACHING.md#image-formats-and-vary-accept).
 - **Cache Versioning:** Add `?v=<value>` to any URL (image or static asset) to generate a new cache key without changing the source URL. The version is folded into the MD5 hash — no extra folder is created.
 - **Smart Storage Structure:** Images are stored under `{domain}/{params}/{hash}.{ext}`; static assets under `{domain}/static/{hash}.{ext}`. Resize parameters are ignored for static assets.
 - **Serverless Compatible:** Optimized to run in a serverless environment.
@@ -63,6 +64,8 @@ The build is available in: `build/latest.zip`.
 ## Caching Layer
 
 To avoid invoking the Lambda on every request, you can add an external caching layer (e.g. Cloudflare) in front of your CDN.
+
+> ⚠️ Without `fm`, the image format is negotiated on the `Accept` header and the response carries `Vary: Accept`. Cloudflare (free plan) ignores `Vary` and caches a single format per URL: use `fm` or the rewrite rules described in CACHING.md.
 
 See [CACHING.md](CACHING.md) for setup instructions.
 
