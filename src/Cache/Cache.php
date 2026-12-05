@@ -20,6 +20,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class Cache
 {
+    private const string SVG_CONTENT_SECURITY_POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
+
     public function __construct(
         private readonly Storage $storage,
         private readonly int $ttl,
@@ -48,6 +50,10 @@ final class Cache
         $response->headers->set('Content-Type', $contentType);
         $response->headers->set('Content-Length', (string) $metadata['fileSize']);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
+        if ('image/svg+xml' === $contentType) {
+            // An SVG opened directly on the CDN domain must not run scripts or load external resources
+            $response->headers->set('Content-Security-Policy', self::SVG_CONTENT_SECURITY_POLICY);
+        }
         $response->setPublic();
 
         if (true === \is_string($this->corsAllowOrigin)) {

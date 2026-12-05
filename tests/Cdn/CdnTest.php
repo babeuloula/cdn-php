@@ -670,6 +670,24 @@ class CdnTest extends TestCase
         static::assertSame('Accept', $response->headers->get('Vary'));
     }
 
+    #[Test]
+    public function svgIsServedWithARestrictiveContentSecurityPolicy(): void
+    {
+        $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_SVG_URI));
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertSame('image/svg+xml', $response->headers->get('Content-Type'));
+        static::assertStringStartsWith("default-src 'none'", (string) $response->headers->get('Content-Security-Policy'));
+    }
+
+    #[Test]
+    public function imagesHaveNoContentSecurityPolicy(): void
+    {
+        $response = $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI));
+
+        static::assertNull($response->headers->get('Content-Security-Policy'));
+    }
+
     private function getStorage(): Storage
     {
         return $this->getContainer(Storage::class);

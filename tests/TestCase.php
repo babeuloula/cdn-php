@@ -51,6 +51,7 @@ class TestCase extends BaseTestCase
     protected const string TEST_MAP_URI = 'https://example.com/app.js.map';
     protected const string TEST_HEIC_URI = 'https://example.com/photo.heic';
     protected const string TEST_WASM_URI = 'https://example.com/module.wasm';
+    protected const string TEST_SVG_URI = 'https://example.com/logo.svg';
     protected const string TEST_CORRUPT_JSON_URI = 'https://example.com/broken.json';
     protected const string TEST_CSS_FILENAME_MD5 = '8d1c8eb971036ec7056d3c6bb3208a15.css';
     protected const string TEST_JS_FILENAME_MD5 = 'd3d3f07723bf47b40e1caf2816efb7d0.js';
@@ -122,6 +123,10 @@ class TestCase extends BaseTestCase
 
                     if (static::TEST_WASM_URI === $url) {
                         return static::getTestWasmContent();
+                    }
+
+                    if (static::TEST_SVG_URI === $url) {
+                        return '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><script>alert(1)</script></svg>';
                     }
 
                     if (static::TEST_CORRUPT_JSON_URI === $url) {
