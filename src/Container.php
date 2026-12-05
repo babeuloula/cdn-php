@@ -198,9 +198,10 @@ final class Container
     {
         $this->add(self::KEY_STORAGE_DRIVER, $this->getEnv('STORAGE_DRIVER'));
         $this->add(self::KEY_STORAGE_PATH, $this->getEnv('STORAGE_PATH'));
+        $s3Client = null;
         switch ($this->get(self::KEY_STORAGE_DRIVER)) {
             case 's3':
-                $awsClient = new S3Client(
+                $s3Client = new S3Client(
                     [
                         'version' => $this->getEnv('S3_VERSION', 'latest'),
                         'region' => $this->getEnv('S3_REGION'),
@@ -216,7 +217,7 @@ final class Container
                 $this->add(
                     FilesystemAdapter::class,
                     new AwsS3V3Adapter(
-                        client: $awsClient,
+                        client: $s3Client,
                         bucket: $this->getEnv('S3_BUCKET') ?? '',
                         visibility: new PortableVisibilityConverter(Visibility::PRIVATE),
                     ),
@@ -250,7 +251,9 @@ final class Container
                 $this->get(LeagueFilesystem::class),
                 $this->get(HttpFetcher::class),
                 $this->get(LoggerInterface::class),
-                $this->get(FilesystemAdapter::class),
+                // Direct S3 reads only when the files really are on S3 (an adapter may have been set beforehand)
+                ($this->get(FilesystemAdapter::class) instanceof AwsS3V3Adapter) ? $s3Client : null,
+                $this->getEnv('S3_BUCKET') ?? '',
             ),
         );
     }

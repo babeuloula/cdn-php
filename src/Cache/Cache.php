@@ -15,9 +15,9 @@ namespace BaBeuloula\CdnPhp\Cache;
 
 use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Storage\Storage;
+use BaBeuloula\CdnPhp\Storage\StoredFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class Cache
 {
@@ -71,20 +71,21 @@ final class Cache
 
     public function createResponse(
         string $path,
+        StoredFile $file,
         bool $supportAvif,
         bool $supportWebp,
         Request $request,
         bool $varyAccept = true,
     ): Response {
-        $metadata = $this->storage->metadata($path);
-        $lastModified = new \DateTimeImmutable()->setTimestamp($metadata['lastModified']);
+        $lastModified = new \DateTimeImmutable()->setTimestamp($file->lastModified);
 
         $extension = strtolower(pathinfo($path, \PATHINFO_EXTENSION));
         $contentType = $this->resolveContentType($extension, $supportAvif, $supportWebp);
 
-        $response = new StreamedResponse();
+        // The content is already in memory (read in the same storage request as its size and date)
+        $response = new Response($file->content);
         $response->headers->set('Content-Type', $contentType);
-        $response->headers->set('Content-Length', (string) $metadata['fileSize']);
+        $response->headers->set('Content-Length', (string) $file->size);
         $this->setSecurityHeaders($response, $extension);
         $response->setPublic();
 
@@ -100,7 +101,7 @@ final class Cache
 
         // Every image has its color, whatever the format was chosen with (`fm` or Accept)
         if (true === \in_array($contentType, self::RASTER_IMAGE_TYPES, true)) {
-            $this->setDominantColor($response, $path);
+            $this->setDominantColor($response, $path, $file);
         }
         $response->setMaxAge($this->ttl);
         // A URL always serves the same bytes (a new version gets a new `v`): browsers can skip revalidation on reload
@@ -108,25 +109,9 @@ final class Cache
         $response->setExpires(new \DateTimeImmutable()->modify("+$this->ttl seconds"));
         $response->setLastModified($lastModified);
         $response->setEtag(
-            md5($path . ':' . $metadata['fileSize'] . ':' . $lastModified->getTimestamp()),
+            md5($path . ':' . $file->size . ':' . $lastModified->getTimestamp()),
         );
         $response->isNotModified($request);
-
-        $response->setCallback(
-            function () use ($path): void {
-                // @codeCoverageIgnoreStart
-                $stream = $this->storage->readStream($path);
-                try {
-                    if (0 !== ftell($stream)) {
-                        rewind($stream);
-                    }
-                    fpassthru($stream);
-                } finally {
-                    fclose($stream);
-                }
-                // @codeCoverageIgnoreEnd
-            },
-        );
 
         return $response;
     }
@@ -152,37 +137,30 @@ final class Cache
         }
     }
 
-    private function setDominantColor(Response $response, string $path): void
+    private function setDominantColor(Response $response, string $path, StoredFile $file): void
     {
-        $color = $this->readDominantColor($path);
+        $color = $file->dominantColor ?? $this->computeDominantColor($path, $file);
         if (null !== $color) {
             $response->headers->set(self::DOMINANT_COLOR_HEADER, $color);
         }
     }
 
-    private function readDominantColor(string $path): ?string
+    /**
+     * Images cached before colors were stored: computed once from the cached image, then stored with it.
+     */
+    private function computeDominantColor(string $path, StoredFile $file): ?string
     {
-        $colorPath = $path . '.color';
-
-        try {
-            return trim($this->storage->read($colorPath));
-        } catch (\Throwable) {
-            // Image cached before colors were stored: compute the color once from the cached image
-        }
-
-        if (null === $this->imageProcessor) {
+        $color = $this->imageProcessor?->extractDominantColor($file->content);
+        if (null === $color) {
             return null;
         }
 
         try {
-            $color = $this->imageProcessor->extractDominantColor($this->storage->read($path));
-            if (null !== $color) {
-                $this->storage->save($colorPath, $color);
-            }
-
-            return $color;
+            $this->storage->saveDominantColor($path, $color);
         } catch (\Throwable) {
-            return null;
+            // Not stored: it will be computed again next time
         }
+
+        return $color;
     }
 }

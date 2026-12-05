@@ -13,16 +13,25 @@ declare(strict_types=1);
 
 namespace BaBeuloula\CdnPhp\Tests\Storage;
 
+use Aws\Api\DateTimeResult;
+use Aws\Command;
+use Aws\CommandInterface;
+use Aws\MockHandler;
+use Aws\Result;
+use Aws\S3\Exception\S3Exception;
+use Aws\S3\S3Client;
 use BaBeuloula\CdnPhp\Decoder\UriDecoder;
 use BaBeuloula\CdnPhp\Exception\FileNotFoundException;
 use BaBeuloula\CdnPhp\Http\HttpFetcher;
 use BaBeuloula\CdnPhp\Storage\Storage;
 use BaBeuloula\CdnPhp\Tests\TestCase;
-use League\Flysystem\FileAttributes;
+use GuzzleHttp\Promise\PromiseInterface;
+use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
+use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
 use League\Flysystem\Filesystem;
-use League\Flysystem\FilesystemAdapter;
-use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Http\Message\RequestInterface;
 use Psr\Log\NullLogger;
 
 class StorageTest extends TestCase
@@ -40,6 +49,11 @@ class StorageTest extends TestCase
         $storage = $this->getContainer(Storage::class);
 
         $this->storage = $storage;
+    }
+
+    private static function s3Error(string $operation, int $status): S3Exception
+    {
+        return new S3Exception('S3 error', new Command($operation), ['response' => new Response($status)]);
     }
 
     #[Test]
@@ -106,14 +120,6 @@ class StorageTest extends TestCase
     }
 
     #[Test]
-    public function canReadAsStreamAnImage(): void
-    {
-        $this->storage->fetchFile($this->decoder->getImageUrl(), $this->decoder->getDomain());
-
-        static::assertIsResource($this->storage->readStream(static::TEST_ORIGINAL_PATH));
-    }
-
-    #[Test]
     public function canGetMimetypeOfAnImage(): void
     {
         $this->storage->fetchFile($this->decoder->getImageUrl(), $this->decoder->getDomain());
@@ -141,46 +147,141 @@ class StorageTest extends TestCase
     }
 
     #[Test]
-    public function canReadMetadata(): void
+    public function canFindAStoredFileWithItsSidecarColor(): void
     {
-        $this->storage->save('example.com/meta.txt', 'hello');
+        $this->storage->save('example.com/a.jpg', 'content', '#abcdef');
 
-        $metadata = $this->storage->metadata('example.com/meta.txt');
+        $file = $this->storage->find('example.com/a.jpg');
 
-        static::assertSame(5, $metadata['fileSize']);
-        static::assertSame('text/plain', $metadata['mimeType']);
-        static::assertGreaterThan(0, $metadata['lastModified']);
+        static::assertNotNull($file);
+        static::assertSame('content', $file->content);
+        static::assertSame(7, $file->size);
+        static::assertSame('#abcdef', $file->dominantColor);
+        static::assertGreaterThan(0, $file->lastModified);
     }
 
     #[Test]
-    public function metadataUsesASingleRequestWhenTheAdapterReturnsEverything(): void
+    public function findReturnsNullForAMissingFile(): void
     {
-        $adapter = $this->createMock(FilesystemAdapter::class);
-        $adapter
-            ->expects(static::once())
-            ->method('fileSize')
-            ->with('a.jpg')
-            ->willReturn(new FileAttributes('a.jpg', 12, null, 1700000000, 'image/jpeg'));
-        $adapter->expects(static::never())->method('mimeType');
-        $adapter->expects(static::never())->method('lastModified');
+        static::assertNull($this->storage->find('example.com/missing.jpg'));
+    }
 
-        $storage = new Storage(new Filesystem($adapter), static::createStub(HttpFetcher::class), new NullLogger(), $adapter);
+    #[Test]
+    public function canSaveTheDominantColorOfAStoredFile(): void
+    {
+        $this->storage->save('example.com/a.jpg', 'content');
+        static::assertNull($this->storage->find('example.com/a.jpg')?->dominantColor);
 
-        static::assertSame(
-            ['fileSize' => 12, 'mimeType' => 'image/jpeg', 'lastModified' => 1700000000],
-            $storage->metadata('a.jpg'),
+        $this->storage->saveDominantColor('example.com/a.jpg', '#010203');
+
+        static::assertSame('#010203', $this->storage->find('example.com/a.jpg')?->dominantColor);
+    }
+
+    #[Test]
+    public function readsACachedFileOnS3WithASingleGetObject(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [
+            new Result([
+                'Body' => Utils::streamFor('image-bytes'),
+                'LastModified' => new DateTimeResult('2026-01-02T03:04:05+00:00'),
+                'Metadata' => [Storage::COLOR_METADATA => '#112233'],
+            ]),
+        ]);
+
+        $file = $storage->find('example.com/a.webp');
+
+        static::assertNotNull($file);
+        static::assertSame('image-bytes', $file->content);
+        static::assertSame('#112233', $file->dominantColor);
+        static::assertSame(1767323045, $file->lastModified);
+        static::assertSame([['GetObject', 'cdn', 'example.com/a.webp']], array_map(static fn (CommandInterface $command): array => [$command->getName(), $command['Bucket'], $command['Key']], $commands));
+    }
+
+    #[Test]
+    public function findOnS3ReturnsNullForAMissingObject(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [self::s3Error('GetObject', 404)]);
+
+        static::assertNull($storage->find('example.com/missing.webp'));
+    }
+
+    #[Test]
+    public function findOnS3RethrowsOtherErrors(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [self::s3Error('GetObject', 403)]);
+
+        static::expectException(S3Exception::class);
+        $storage->find('example.com/a.webp');
+    }
+
+    #[Test]
+    public function findOnS3WithoutColorNorDate(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [new Result(['Body' => Utils::streamFor('x')])]);
+
+        $file = $storage->find('example.com/a.css');
+
+        static::assertNotNull($file);
+        static::assertNull($file->dominantColor);
+        static::assertGreaterThan(0, $file->lastModified);
+    }
+
+    #[Test]
+    public function savesTheDominantColorAsS3Metadata(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [new Result([])]);
+
+        $storage->save('example.com/a.webp', 'image-bytes', '#445566');
+
+        static::assertCount(1, $commands);
+        static::assertSame('PutObject', $commands[0]->getName());
+        static::assertSame([Storage::COLOR_METADATA => '#445566'], $commands[0]['Metadata']);
+    }
+
+    #[Test]
+    public function addsTheDominantColorToAnExistingS3ObjectWithoutUploadingIt(): void
+    {
+        $commands = [];
+        $storage = $this->s3Storage($commands, [new Result([])]);
+
+        $storage->saveDominantColor('example.com/a b.webp', '#778899');
+
+        static::assertSame('CopyObject', $commands[0]->getName());
+        static::assertSame('cdn/example.com/a%20b.webp', $commands[0]['CopySource']);
+        static::assertSame('REPLACE', $commands[0]['MetadataDirective']);
+        static::assertSame([Storage::COLOR_METADATA => '#778899'], $commands[0]['Metadata']);
+    }
+
+    /**
+     * @param list<CommandInterface> $commands
+     * @param list<Result|S3Exception> $results
+     */
+    private function s3Storage(array &$commands, array $results): Storage
+    {
+        $queue = new MockHandler();
+        foreach ($results as $result) {
+            $queue->append($result);
+        }
+
+        $handler = static function (CommandInterface $command, RequestInterface $request) use (&$commands, $queue): PromiseInterface {
+            $commands[] = $command;
+
+            return $queue($command, $request);
+        };
+
+        $client = new S3Client(['region' => 'fr-par', 'version' => 'latest', 'credentials' => false, 'handler' => $handler]);
+
+        return new Storage(
+            new Filesystem(new AwsS3V3Adapter($client, 'cdn')),
+            static::createStub(HttpFetcher::class),
+            new NullLogger(),
+            $client,
+            'cdn',
         );
-    }
-
-    #[Test]
-    public function metadataWorksWithoutAdapter(): void
-    {
-        $filesystem = new Filesystem(new InMemoryFilesystemAdapter());
-        $filesystem->write('a.txt', 'abc');
-
-        $storage = new Storage($filesystem, static::createStub(HttpFetcher::class), new NullLogger());
-
-        static::assertSame(3, $storage->metadata('a.txt')['fileSize']);
-        static::assertSame('text/plain', $storage->metadata('a.txt')['mimeType']);
     }
 }
