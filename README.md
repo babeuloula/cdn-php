@@ -23,7 +23,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
 - **ImageMagick Hardening:** Only JPEG, PNG, GIF, WebP, AVIF and HEIC contents reach ImageMagick (checked on the first bytes, a disguised SVG or PostScript file gets `415 Unsupported Media Type`). `config/imagemagick/policy.xml`, loaded through `MAGICK_CONFIGURE_PATH` (set in `serverless.yml` and the Docker setup), refuses every other coder, the delegates and `@file` paths, and caps memory, dimensions (16K px), frames and processing time. Set `MAGICK_CONFIGURE_PATH` to that folder on any other hosting.
 - **SSRF Protection:** On top of domain allowlisting, every source host is resolved (A and AAAA) and refused if any address is private or reserved (loopback, link-local, RFC 1918, carrier-grade NAT, documentation, multicast, IPv6 unique local / link-local, NAT64, IPv4-mapped…). The request then connects to the checked address (no second DNS lookup, so no DNS rebinding) while TLS still verifies the host name. Only HTTPS on the default port is fetched (`https://example.com:8443/…` gets `400`).
 - **Fetch Hardening:** Configurable timeout, maximum file size, and redirect policy to prevent slow-loris, image-bomb, and SSRF-via-redirect attacks. With `FETCH_ALLOW_REDIRECTS=1`, redirects are followed by hand (5 at most): each target must be HTTPS, on an allowed source (`www.` ignored) and pass the same address checks.
-- **Force Re-fetch Protection:** `?force=true&token=<FORCE_TOKEN>` bypasses the cache; `force` is disabled when `FORCE_TOKEN` is empty.
+- **Force Re-fetch Protection:** the `X-Cdn-Force-Token: <FORCE_TOKEN>` header bypasses the cache (`?force=true&token=` still works but is deprecated); disabled when `FORCE_TOKEN` is empty.
 - **Configurable Storage:** Supports both local filesystem and S3-compatible storage.
 - **Dynamic Image Resizing:** Resize images via query parameters:
   - `w` (width)
@@ -135,7 +135,7 @@ FETCH_MAX_SIZE=52428800
 # Set to 1 only if your image origins serve via redirects (SSRF risk - see security notes)
 FETCH_ALLOW_REDIRECTS=0
 
-# Force re-fetch token (empty = force disabled; set a secret to allow ?force=true&token=<value>)
+# Force re-fetch token (empty = force disabled; send it in the X-Cdn-Force-Token header)
 FORCE_TOKEN=
 
 # URL signing secret (empty = disabled; when set, all requests must carry ?expires=<ts>&sig=<hmac>)
@@ -370,13 +370,15 @@ API Gateway (REST) has no per-client rate limit by default. To add one, put a CD
 
 ### Force re-fetch
 
-To bypass the cache, download the source image again and regenerate the variant, set `FORCE_TOKEN` and pass it with `force`:
+To bypass the cache, download the source image again and regenerate the variant, set `FORCE_TOKEN` and send it in the `X-Cdn-Force-Token` header:
 
-```
-https://cdn-php.loc/https://www.mysite.com/image.png?force=true&token=<your-token>
+```bash
+curl -H "X-Cdn-Force-Token: <your-token>" "https://cdn-php.loc/https://www.mysite.com/image.png?w=300"
 ```
 
-When `FORCE_TOKEN` is empty, `force` is ignored: otherwise anyone could make the CDN download and process images on every request. To refresh an image without a token, change the `v` parameter instead.
+The former `?force=true&token=<your-token>` query string still works but is deprecated (a notice is logged): a token in the URL ends up in access logs, caches in front of the CDN and browser history. When the header is present, the query string is ignored.
+
+When `FORCE_TOKEN` is empty, forcing is disabled: otherwise anyone could make the CDN download and process images on every request. To refresh an image without a token, change the `v` parameter instead.
 
 ## Running Tests
 

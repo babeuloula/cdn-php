@@ -32,6 +32,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 final class Cdn
 {
+    /** Re-fetches the source and regenerates the variant when it carries FORCE_TOKEN */
+    public const string FORCE_TOKEN_HEADER = 'X-Cdn-Force-Token';
     /** @var string[] */
     private const array IMAGE_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'heic'];
 
@@ -249,9 +251,21 @@ final class Cdn
     private function resolveForce(Request $request): bool
     {
         // Without a token, force would let anyone re-download and re-process images on every request
-        if ('' === $this->forceToken || false === $request->query->getBoolean('force')) {
+        if ('' === $this->forceToken) {
             return false;
         }
+
+        // Header: the token never ends up in access logs, caches or browser history
+        $headerToken = $request->headers->get(self::FORCE_TOKEN_HEADER);
+        if (null !== $headerToken) {
+            return hash_equals($this->forceToken, $headerToken);
+        }
+
+        if (false === $request->query->getBoolean('force')) {
+            return false;
+        }
+
+        $this->logger->notice('force=1&token=… in the query string is deprecated, send the {header} header instead.', ['header' => self::FORCE_TOKEN_HEADER]);
 
         return hash_equals($this->forceToken, (string) $request->query->get('token', ''));
     }

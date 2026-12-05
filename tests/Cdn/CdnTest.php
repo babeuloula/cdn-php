@@ -246,6 +246,35 @@ class CdnTest extends TestCase
     }
 
     #[Test]
+    public function forceReFetchWithTheTokenHeader(): void
+    {
+        $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI));
+        $this->getStorage()->save(static::TEST_ORIGINAL_PATH, 'stale');
+
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI);
+        $request->headers->set(Cdn::FORCE_TOKEN_HEADER, static::TEST_FORCE_TOKEN);
+        $response = $this->cdn->handleRequest($request);
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertNotSame('stale', $this->getStorage()->read(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
+    public function wrongTokenHeaderDoesNotForce(): void
+    {
+        $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI));
+        $this->getStorage()->save(static::TEST_ORIGINAL_PATH, 'stale');
+
+        // A wrong header token wins over a valid query token
+        $params = http_build_query(['force' => true, 'token' => static::TEST_FORCE_TOKEN]);
+        $request = Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?' . $params);
+        $request->headers->set(Cdn::FORCE_TOKEN_HEADER, 'wrong-token');
+        $this->cdn->handleRequest($request);
+
+        static::assertSame('stale', $this->getStorage()->read(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
     public function forceIsIgnoredWhenNoTokenIsConfigured(): void
     {
         $cdn = $this->getCdnWithFormats(avifEnabled: true, webpEnabled: true);
