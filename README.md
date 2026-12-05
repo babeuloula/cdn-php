@@ -17,7 +17,7 @@ It supports fetching, optimizing, caching, and serving images and static assets 
   - **CSS & JS minification:** Automatically minifies `.css` and `.js` files.
   - **JSON minification:** Minifies `.json` and `.webmanifest` files.
   - **Font passthrough:** Serves `.woff`, `.woff2`, `.ttf`, `.eot`, `.otf` with long-term caching.
-  - **SVG & ICO passthrough:** Serves `.svg` and `.ico` with long-term caching.
+  - **SVG & ICO passthrough:** Serves `.svg` and `.ico` with long-term caching. SVG responses carry a restrictive `Content-Security-Policy` so an SVG opened directly on the CDN domain cannot run scripts.
   - **Other passthroughs:** Serves `.xml`, `.txt`, `.map`, `.wasm` as-is with long-term caching.
 - **Signed URLs:** Optional HMAC-SHA256 URL signing with expiration (`SIGNATURE_SECRET`). When enabled, requests must carry `?expires=<timestamp>&sig=<hmac>`.
 - **SSRF Protection:** Blocks requests targeting private/reserved IP ranges (loopback, link-local, RFC 1918, etc.) in addition to domain allowlisting.
