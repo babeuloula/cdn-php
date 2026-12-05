@@ -30,7 +30,6 @@ class TestCase extends BaseTestCase
     protected const string TEST_GIF_BASE_URI = 'https://example.com/image.gif';
     protected const string TEST_ANIMATED_WEBP_BASE_URI = 'https://example.com/animated.webp';
     protected const string TEST_ANIMATED_WEBP_FILENAME = 'animated.webp';
-    protected const string TEST_ANIMATED_WEBP_CACHE_PATH = './cache/animated.webp';
     protected const string TEST_FORCE_TOKEN = 'test-force-token';
     protected const string TEST_DOMAIN = 'example.com';
     protected const string TEST_DOMAIN_ALIAS = 'ex_ample';
@@ -38,10 +37,7 @@ class TestCase extends BaseTestCase
     protected const string TEST_FILENAME_MD5 = '18867d45576d8283d6fabb82406789c8.jpg';
     protected const string TEST_EXTENSION = 'jpg';
     protected const string TEST_ORIGINAL_PATH = 'example.com/original/' . self::TEST_FILENAME_MD5;
-    protected const string TEST_CACHE_PATH = './cache/image.jpg/f97e77f1baaba35c';
     protected const string TEST_GIF_FILENAME = 'image.gif';
-    protected const string TEST_GIF_CACHE_PATH = './cache/image.gif';
-    protected const string TEST_GIF_WEBP_CACHE_PATH = './cache/image.webp';
     protected const string TEST_CSS_URI = 'https://example.com/style.css';
     protected const string TEST_CSS_FILENAME = 'style.css';
     protected const string TEST_JS_URI = 'https://example.com/app.js';
