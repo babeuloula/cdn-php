@@ -122,6 +122,7 @@ build:
 	cp composer.json ./build/composer.json
 	cp composer.lock ./build/composer.lock
 	cp -r config ./build/config
+	cp lambda.php ./build/lambda.php
 	cp -r public ./build/public
 	cp -r src ./build/src
 	docker/exec composer install --no-dev --optimize-autoloader --no-interaction --no-progress --working-dir=build
