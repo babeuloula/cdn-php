@@ -204,6 +204,31 @@ class CdnTest extends TestCase
     }
 
     #[Test]
+    public function forceReFetchDownloadsTheOriginalAgain(): void
+    {
+        $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI));
+        $this->getStorage()->save(static::TEST_ORIGINAL_PATH, 'stale');
+
+        $params = http_build_query(['force' => true, 'token' => static::TEST_FORCE_TOKEN]);
+        $this->cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?' . $params));
+
+        static::assertNotSame('stale', $this->getStorage()->read(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
+    public function forceIsIgnoredWhenNoTokenIsConfigured(): void
+    {
+        $cdn = $this->getCdnWithFormats(avifEnabled: true, webpEnabled: true);
+        $cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI));
+        $this->getStorage()->save(static::TEST_ORIGINAL_PATH, 'stale');
+
+        $response = $cdn->handleRequest(Request::create('http://mycdn.com/' . static::TEST_BASE_URI . '?force=1'));
+
+        static::assertSame(Response::HTTP_OK, $response->getStatusCode());
+        static::assertSame('stale', $this->getStorage()->read(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
     public function cantForceReFetchWithWrongToken(): void
     {
         // Pre-populate cache
@@ -643,6 +668,11 @@ class CdnTest extends TestCase
 
         static::assertSame('image/webp', $response->headers->get('Content-Type'));
         static::assertSame('Accept', $response->headers->get('Vary'));
+    }
+
+    private function getStorage(): Storage
+    {
+        return $this->getContainer(Storage::class);
     }
 
     private function getContentMimeType(Response $response): string
