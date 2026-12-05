@@ -15,7 +15,6 @@ namespace BaBeuloula\CdnPhp\Processor;
 
 use BaBeuloula\CdnPhp\Dto\QueryParams;
 use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
-use League\Flysystem\Config;
 use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use League\Glide\ServerFactory;
@@ -44,6 +43,9 @@ final class ImageProcessor
         return max(1, min(100, $quality));
     }
 
+    /**
+     * @return string the encoded image
+     */
     public function process(
         string $path,
         QueryParams $params,
@@ -61,12 +63,12 @@ final class ImageProcessor
             return $this->processAnimated($path, $params, true);
         }
 
+        // Glide's own cache is not used: the result is returned and stored by the caller,
+        // so a forced re-fetch always produces a fresh image
         $server = ServerFactory::create(
             [
                 'source' => new Filesystem($this->adapter),
-                'source_path_prefix' => \dirname($path),
                 'cache' => new Filesystem($this->adapter),
-                'cache_path_prefix' => \dirname($path, 2) . '/cache',
                 'watermarks' => new Filesystem($this->urlFilesystemAdapter),
                 // Metadata (EXIF, comments) is stripped by the encoder; ICC profiles are kept
                 'driver' => ['driver' => 'imagick', 'strip' => true],
@@ -96,7 +98,7 @@ final class ImageProcessor
             ]
         );
 
-        return $server->makeImage(basename($path), $glideParams);
+        return $server->getApi()->run($this->adapter->read($path), $glideParams);
     }
 
     public function extractDominantColor(string $path): ?string
@@ -148,11 +150,6 @@ final class ImageProcessor
         $animation->clear();
         $imagick->clear();
 
-        $outputExtension = true === $outputWebp ? 'webp' : 'gif';
-        $basename = pathinfo($path, \PATHINFO_FILENAME) . '.' . $outputExtension;
-        $cachePath = \dirname($path, 2) . '/cache/' . $basename;
-        $this->adapter->write($cachePath, $blob, new Config());
-
         $this->logger->info(
             'Process animated image: {path} with params {params}',
             [
@@ -161,6 +158,6 @@ final class ImageProcessor
             ]
         );
 
-        return $cachePath;
+        return $blob;
     }
 }

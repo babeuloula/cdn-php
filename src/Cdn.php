@@ -181,7 +181,7 @@ final class Cdn
                 $supportAvif,
                 $supportWebp,
             );
-            $this->storage->save($cachedPath, $this->storage->read($processedImage));
+            $this->storage->save($cachedPath, $processedImage);
 
             $dominantColor = $this->imageProcessor->extractDominantColor($originalPath);
             if (null !== $dominantColor) {

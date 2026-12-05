@@ -18,7 +18,6 @@ use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
 use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Tests\TestCase;
 use League\Flysystem\Config;
-use League\Flysystem\Filesystem;
 use League\Flysystem\FilesystemAdapter;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Log\LoggerInterface;
@@ -44,10 +43,32 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        static::assertSame(
-            static::TEST_CACHE_PATH,
-            $imageProcessor->process('image.jpg', QueryParams::fromArray([]))
-        );
+        $content = $imageProcessor->process('image.jpg', QueryParams::fromArray([]));
+
+        static::assertSame('image/jpeg', new \finfo(\FILEINFO_MIME_TYPE)->buffer($content));
+    }
+
+    #[Test]
+    public function processingTheSameImageTwiceUsesTheCurrentSource(): void
+    {
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+
+        /** @var ImageProcessor $imageProcessor */
+        $imageProcessor = $this->getContainer(ImageProcessor::class);
+        $imageProcessor->process('image.jpg', QueryParams::fromArray([]));
+
+        // The source changes (forced re-fetch of an updated original)
+        $updated = new \Imagick();
+        $updated->newImage(7, 7, new \ImagickPixel('red'), 'jpeg');
+        $adapter->write('image.jpg', $updated->getImageBlob(), new Config());
+        $updated->clear();
+
+        $result = new \Imagick();
+        $result->readImageBlob($imageProcessor->process('image.jpg', QueryParams::fromArray([])));
+
+        static::assertSame(7, $result->getImageWidth(), 'A stale processed image must never be returned');
+        $result->clear();
     }
 
     #[Test]
@@ -65,8 +86,7 @@ class ImageProcessorTest extends TestCase
             100,
         );
 
-        $resultPath = $imageProcessor->process('image.jpg', QueryParams::fromArray([]), outputWebp: true);
-        $content = new Filesystem($adapter)->read($resultPath);
+        $content = $imageProcessor->process('image.jpg', QueryParams::fromArray([]), outputWebp: true);
 
         static::assertSame('WEBP', substr($content, 8, 4));
         static::assertStringNotContainsString('VP8L', $content, 'WebP output must never be lossless');
@@ -91,8 +111,7 @@ class ImageProcessorTest extends TestCase
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
         foreach ([[false, false], [false, true], [true, false]] as [$avif, $webp]) {
-            $resultPath = $imageProcessor->process('meta.jpg', QueryParams::fromArray([]), $avif, $webp);
-            $content = new Filesystem($adapter)->read($resultPath);
+            $content = $imageProcessor->process('meta.jpg', QueryParams::fromArray([]), $avif, $webp);
 
             static::assertStringNotContainsString('secret-comment', $content);
             static::assertStringNotContainsString('secret-artist', $content);
@@ -113,10 +132,10 @@ class ImageProcessorTest extends TestCase
 
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
-        $resultPath = $imageProcessor->process('alpha.png', QueryParams::fromArray([]));
+        $content = $imageProcessor->process('alpha.png', QueryParams::fromArray([]));
 
         $result = new \Imagick();
-        $result->readImageBlob(new Filesystem($adapter)->read($resultPath));
+        $result->readImageBlob($content);
 
         static::assertSame('PNG', $result->getImageFormat());
         static::assertTrue($result->getImageAlphaChannel());
@@ -138,12 +157,11 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        $resultPath = $imageProcessor->process(static::TEST_GIF_FILENAME, QueryParams::fromArray([]));
-
-        static::assertSame(static::TEST_GIF_CACHE_PATH, $resultPath);
+        $content = $imageProcessor->process(static::TEST_GIF_FILENAME, QueryParams::fromArray([]));
 
         $imagick = new \Imagick();
-        $imagick->readImageBlob($adapter->read($resultPath));
+        $imagick->readImageBlob($content);
+        static::assertSame('GIF', $imagick->getImageFormat());
         static::assertGreaterThan(1, $imagick->getNumberImages(), 'Animated GIF must preserve all frames');
         $imagick->clear();
     }
@@ -162,15 +180,13 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        $resultPath = $imageProcessor->process(
+        $content = $imageProcessor->process(
             static::TEST_GIF_FILENAME,
             QueryParams::fromArray(['w' => 5])
         );
 
-        static::assertSame(static::TEST_GIF_CACHE_PATH, $resultPath);
-
         $imagick = new \Imagick();
-        $imagick->readImageBlob($adapter->read($resultPath));
+        $imagick->readImageBlob($content);
         static::assertGreaterThan(1, $imagick->getNumberImages(), 'Animated GIF must preserve all frames after resize');
         static::assertLessThanOrEqual(5, $imagick->getImageWidth(), 'Width must be resized');
         $imagick->clear();
@@ -190,12 +206,10 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        $resultPath = $imageProcessor->process(static::TEST_GIF_FILENAME, QueryParams::fromArray([]), false, true);
-
-        static::assertSame(static::TEST_GIF_WEBP_CACHE_PATH, $resultPath);
+        $content = $imageProcessor->process(static::TEST_GIF_FILENAME, QueryParams::fromArray([]), false, true);
 
         $imagick = new \Imagick();
-        $imagick->readImageBlob($adapter->read($resultPath));
+        $imagick->readImageBlob($content);
         static::assertGreaterThan(1, $imagick->getNumberImages(), 'Animated WebP must preserve all frames');
         static::assertSame('WEBP', $imagick->getImageFormat());
         $imagick->clear();
@@ -236,12 +250,10 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        $resultPath = $imageProcessor->process(static::TEST_ANIMATED_WEBP_FILENAME, QueryParams::fromArray([]));
-
-        static::assertSame(static::TEST_ANIMATED_WEBP_CACHE_PATH, $resultPath);
+        $content = $imageProcessor->process(static::TEST_ANIMATED_WEBP_FILENAME, QueryParams::fromArray([]));
 
         $imagick = new \Imagick();
-        $imagick->readImageBlob($adapter->read($resultPath));
+        $imagick->readImageBlob($content);
         static::assertGreaterThan(1, $imagick->getNumberImages(), 'Animated WebP must preserve all frames');
         static::assertSame('WEBP', $imagick->getImageFormat());
         $imagick->clear();
