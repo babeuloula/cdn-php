@@ -26,6 +26,7 @@ use BaBeuloula\CdnPhp\Processor\PathProcessor;
 use BaBeuloula\CdnPhp\Processor\StaticAssetProcessor;
 use BaBeuloula\CdnPhp\Security\UrlSigner;
 use BaBeuloula\CdnPhp\Storage\Storage;
+use BaBeuloula\CdnPhp\Storage\StoredFile;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -130,12 +131,16 @@ final class Cdn
         $cachedPath = $pathProcessor->getPath($supportAvif, $supportWebp);
         $force = $this->resolveForce($request);
 
-        if (false === $this->storage->exists($cachedPath) || true === $force) {
+        // One storage request for a cached file: its content, size, date and color come together
+        $file = (true === $force) ? null : $this->storage->find($cachedPath);
+
+        if (null === $file) {
             if (true === $force) {
                 $this->logger->info('Force re-fetch: {url}', ['url' => $decoder->getImageUrl()]);
             }
 
-            $errorResponse = $this->fetchAndCache(
+            // The processed file is answered from memory: no need to read back what was just stored
+            $file = $this->fetchAndCache(
                 $decoder,
                 $extension,
                 $isImage,
@@ -144,8 +149,8 @@ final class Cdn
                 $cachedPath,
                 $force,
             );
-            if (null !== $errorResponse) {
-                return $errorResponse;
+            if ($file instanceof Response) {
+                return $file;
             }
         }
 
@@ -153,6 +158,7 @@ final class Cdn
 
         return $this->cache->createResponse(
             $cachedPath,
+            $file,
             $supportAvif,
             $supportWebp,
             $request,
@@ -188,7 +194,7 @@ final class Cdn
         bool $supportWebp,
         string $cachedPath,
         bool $force,
-    ): ?Response {
+    ): StoredFile|Response {
         try {
             $originalPath = $this->storage->fetchFile(
                 $decoder->getImageUrl(),
@@ -213,7 +219,7 @@ final class Cdn
         bool $supportAvif,
         bool $supportWebp,
         string $cachedPath,
-    ): ?Response {
+    ): StoredFile|Response {
         try {
             $processedImage = $this->imageProcessor->process(
                 $originalPath,
@@ -221,14 +227,10 @@ final class Cdn
                 $supportAvif,
                 $supportWebp,
             );
-            $this->storage->save($cachedPath, $processedImage);
-
             $dominantColor = $this->imageProcessor->extractDominantColor($processedImage);
-            if (null !== $dominantColor) {
-                $this->storage->save($cachedPath . '.color', $dominantColor);
-            }
+            $this->storage->save($cachedPath, $processedImage, $dominantColor);
 
-            return null;
+            return new StoredFile($processedImage, time(), $dominantColor);
         } catch (CdnException $e) {
             return $this->errorResponse($e);
         } catch (\Throwable $e) {
@@ -241,13 +243,13 @@ final class Cdn
         }
     }
 
-    private function cacheStaticAsset(string $originalPath, string $extension, string $cachedPath): ?Response
+    private function cacheStaticAsset(string $originalPath, string $extension, string $cachedPath): StoredFile|Response
     {
         try {
             $processedContent = $this->staticAssetProcessor->process($originalPath, $extension);
             $this->storage->save($cachedPath, $processedContent);
 
-            return null;
+            return new StoredFile($processedContent, time());
         } catch (\Throwable $e) {
             $this->logger->error(
                 'Static asset processing failed: {message}',

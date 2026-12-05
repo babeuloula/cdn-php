@@ -15,6 +15,7 @@ namespace BaBeuloula\CdnPhp\Tests\Cache;
 
 use BaBeuloula\CdnPhp\Cache\Cache;
 use BaBeuloula\CdnPhp\Storage\Storage;
+use BaBeuloula\CdnPhp\Storage\StoredFile;
 use BaBeuloula\CdnPhp\Tests\TestCase;
 use League\Flysystem\Config;
 use League\Flysystem\FilesystemAdapter;
@@ -22,7 +23,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CacheTest extends TestCase
 {
@@ -63,9 +63,9 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request());
 
-        static::assertInstanceOf(StreamedResponse::class, $response);
+        static::assertSame(static::getTestImageContent(), $response->getContent());
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame('image/jpeg', $response->headers->get('Content-Type'));
         static::assertGreaterThan(0, $response->headers->get('Content-Length'));
@@ -83,7 +83,7 @@ class CacheTest extends TestCase
         $storage = $this->getContainer(Storage::class);
         $cache = new Cache($storage, 3600, null);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request());
 
         static::assertNull($response->headers->get('Access-Control-Allow-Origin'));
     }
@@ -95,7 +95,7 @@ class CacheTest extends TestCase
         $storage = $this->getContainer(Storage::class);
         $cache = new Cache($storage, 3600, 'https://example.com');
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request());
 
         static::assertSame('https://example.com', $response->headers->get('Access-Control-Allow-Origin'));
     }
@@ -106,7 +106,7 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, true, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, true, new Request());
 
         static::assertSame('image/webp', $response->headers->get('Content-Type'));
     }
@@ -117,7 +117,7 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, true, false, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), true, false, new Request());
 
         static::assertSame('image/avif', $response->headers->get('Content-Type'));
     }
@@ -128,7 +128,7 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request(), varyAccept: false);
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request(), varyAccept: false);
 
         static::assertNull($response->headers->get('Vary'));
     }
@@ -142,7 +142,7 @@ class CacheTest extends TestCase
         $storage = $this->getContainer(Storage::class);
         static::assertFalse($storage->exists(static::TEST_FILENAME . '.color'));
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request(), varyAccept: false);
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request(), varyAccept: false);
 
         static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', (string) $response->headers->get('X-Dominant-Color'));
         static::assertTrue($storage->exists(static::TEST_FILENAME . '.color'));
@@ -155,7 +155,7 @@ class CacheTest extends TestCase
         $storage = $this->getContainer(Storage::class);
         $cache = new Cache($storage, 3600, null);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request());
 
         static::assertNull($response->headers->get('X-Dominant-Color'));
         static::assertNull($response->headers->get('Access-Control-Expose-Headers'));
@@ -171,7 +171,7 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse('broken.png', false, false, new Request());
+        $response = $cache->createResponse('broken.png', $this->stored('broken.png'), false, false, new Request());
 
         static::assertNull($response->headers->get('X-Dominant-Color'));
     }
@@ -187,7 +187,7 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $response = $cache->createResponse($path, false, false, new Request(), varyAccept: false);
+        $response = $cache->createResponse($path, $this->stored($path), false, false, new Request(), varyAccept: false);
 
         static::assertSame($contentType, $response->headers->get('Content-Type'));
         static::assertSame($csp, $response->headers->get('Content-Security-Policy'));
@@ -199,14 +199,37 @@ class CacheTest extends TestCase
         /** @var Cache $cache */
         $cache = $this->getContainer(Cache::class);
 
-        $firstResponse = $cache->createResponse(static::TEST_FILENAME, false, false, new Request());
+        $firstResponse = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, new Request());
         $etag = $firstResponse->headers->get('ETag');
 
         $request = new Request();
         $request->headers->set('If-None-Match', $etag);
 
-        $response = $cache->createResponse(static::TEST_FILENAME, false, false, $request);
+        $response = $cache->createResponse(static::TEST_FILENAME, $this->stored(static::TEST_FILENAME), false, false, $request);
 
         static::assertSame(Response::HTTP_NOT_MODIFIED, $response->getStatusCode());
+    }
+
+    #[Test]
+    public function usesTheStoredDominantColorWithoutComputingIt(): void
+    {
+        /** @var Cache $cache */
+        $cache = $this->getContainer(Cache::class);
+        $file = new StoredFile(static::getTestImageContent(), 1700000000, '#123456');
+
+        $response = $cache->createResponse(static::TEST_FILENAME, $file, false, false, new Request());
+
+        static::assertSame('#123456', $response->headers->get('X-Dominant-Color'));
+        static::assertSame((string) $file->size, $response->headers->get('Content-Length'));
+    }
+
+    private function stored(string $path): StoredFile
+    {
+        /** @var Storage $storage */
+        $storage = $this->getContainer(Storage::class);
+        $file = $storage->find($path);
+        static::assertNotNull($file);
+
+        return $file;
     }
 }
