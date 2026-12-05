@@ -69,7 +69,7 @@ class CacheTest extends TestCase
         static::assertSame(Response::HTTP_OK, $response->getStatusCode());
         static::assertSame('image/jpeg', $response->headers->get('Content-Type'));
         static::assertGreaterThan(0, $response->headers->get('Content-Length'));
-        static::assertSame('max-age=' . $defaultTtl . ', public', $response->headers->get('Cache-Control'));
+        static::assertSame('immutable, max-age=' . $defaultTtl . ', public', $response->headers->get('Cache-Control'));
         static::assertNotNull($response->headers->get('Last-Modified'));
         static::assertSame('Accept', $response->headers->get('Vary'));
         static::assertSame('nosniff', $response->headers->get('X-Content-Type-Options'));

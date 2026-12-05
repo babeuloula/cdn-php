@@ -103,6 +103,8 @@ final class Cache
             $this->setDominantColor($response, $path);
         }
         $response->setMaxAge($this->ttl);
+        // A URL always serves the same bytes (a new version gets a new `v`): browsers can skip revalidation on reload
+        $response->headers->addCacheControlDirective('immutable');
         $response->setExpires(new \DateTimeImmutable()->modify("+$this->ttl seconds"));
         $response->setLastModified($lastModified);
         $response->setEtag(
