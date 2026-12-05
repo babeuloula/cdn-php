@@ -15,9 +15,15 @@ namespace BaBeuloula\CdnPhp\Tests\Storage;
 
 use BaBeuloula\CdnPhp\Decoder\UriDecoder;
 use BaBeuloula\CdnPhp\Exception\FileNotFoundException;
+use BaBeuloula\CdnPhp\Http\HttpFetcher;
 use BaBeuloula\CdnPhp\Storage\Storage;
 use BaBeuloula\CdnPhp\Tests\TestCase;
+use League\Flysystem\FileAttributes;
+use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemAdapter;
+use League\Flysystem\InMemory\InMemoryFilesystemAdapter;
 use PHPUnit\Framework\Attributes\Test;
+use Psr\Log\NullLogger;
 
 class StorageTest extends TestCase
 {
@@ -132,5 +138,49 @@ class StorageTest extends TestCase
         $this->storage->fetchFile($this->decoder->getImageUrl(), $this->decoder->getDomain());
 
         static::assertGreaterThan(0, $this->storage->lastModified(static::TEST_ORIGINAL_PATH));
+    }
+
+    #[Test]
+    public function canReadMetadata(): void
+    {
+        $this->storage->save('example.com/meta.txt', 'hello');
+
+        $metadata = $this->storage->metadata('example.com/meta.txt');
+
+        static::assertSame(5, $metadata['fileSize']);
+        static::assertSame('text/plain', $metadata['mimeType']);
+        static::assertGreaterThan(0, $metadata['lastModified']);
+    }
+
+    #[Test]
+    public function metadataUsesASingleRequestWhenTheAdapterReturnsEverything(): void
+    {
+        $adapter = $this->createMock(FilesystemAdapter::class);
+        $adapter
+            ->expects(static::once())
+            ->method('fileSize')
+            ->with('a.jpg')
+            ->willReturn(new FileAttributes('a.jpg', 12, null, 1700000000, 'image/jpeg'));
+        $adapter->expects(static::never())->method('mimeType');
+        $adapter->expects(static::never())->method('lastModified');
+
+        $storage = new Storage(new Filesystem($adapter), static::createStub(HttpFetcher::class), new NullLogger(), $adapter);
+
+        static::assertSame(
+            ['fileSize' => 12, 'mimeType' => 'image/jpeg', 'lastModified' => 1700000000],
+            $storage->metadata('a.jpg'),
+        );
+    }
+
+    #[Test]
+    public function metadataWorksWithoutAdapter(): void
+    {
+        $filesystem = new Filesystem(new InMemoryFilesystemAdapter());
+        $filesystem->write('a.txt', 'abc');
+
+        $storage = new Storage($filesystem, static::createStub(HttpFetcher::class), new NullLogger());
+
+        static::assertSame(3, $storage->metadata('a.txt')['fileSize']);
+        static::assertSame('text/plain', $storage->metadata('a.txt')['mimeType']);
     }
 }

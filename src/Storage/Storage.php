@@ -16,7 +16,9 @@ namespace BaBeuloula\CdnPhp\Storage;
 use BaBeuloula\CdnPhp\Exception\FileNotFoundException;
 use BaBeuloula\CdnPhp\Exception\FileTooLargeException;
 use BaBeuloula\CdnPhp\Http\HttpFetcher;
+use League\Flysystem\FileAttributes;
 use League\Flysystem\Filesystem;
+use League\Flysystem\FilesystemAdapter;
 use Psr\Log\LoggerInterface;
 
 final class Storage
@@ -25,6 +27,7 @@ final class Storage
         private readonly Filesystem $filesystem,
         private readonly HttpFetcher $httpFetcher,
         private readonly LoggerInterface $logger,
+        private readonly ?FilesystemAdapter $adapter = null,
     ) {
     }
 
@@ -87,6 +90,23 @@ final class Storage
     public function lastModified(string $path): int
     {
         return $this->filesystem->lastModified($path);
+    }
+
+    /**
+     * Size, MIME type and last modification date in a single metadata request when the adapter supports it
+     * (S3 returns them all in one HeadObject).
+     *
+     * @return array{fileSize: int, mimeType: string, lastModified: int}
+     */
+    public function metadata(string $path): array
+    {
+        $attributes = $this->adapter?->fileSize($path) ?? new FileAttributes($path);
+
+        return [
+            'fileSize' => $attributes->fileSize() ?? $this->filesystem->fileSize($path),
+            'mimeType' => $attributes->mimeType() ?? $this->filesystem->mimeType($path),
+            'lastModified' => $attributes->lastModified() ?? $this->filesystem->lastModified($path),
+        ];
     }
 
     public function save(string $path, string $content): void

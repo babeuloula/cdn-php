@@ -34,9 +34,10 @@ final class Cache
         Request $request,
         bool $varyAccept = true,
     ): Response {
-        $lastModified = new \DateTimeImmutable()->setTimestamp($this->storage->lastModified($path));
+        $metadata = $this->storage->metadata($path);
+        $lastModified = new \DateTimeImmutable()->setTimestamp($metadata['lastModified']);
 
-        $contentType = $this->storage->mimeType($path);
+        $contentType = $metadata['mimeType'];
         if (true === $supportAvif) {
             $contentType = 'image/avif';
         } elseif (true === $supportWebp) {
@@ -45,7 +46,7 @@ final class Cache
 
         $response = new StreamedResponse();
         $response->headers->set('Content-Type', $contentType);
-        $response->headers->set('Content-Length', (string) $this->storage->fileSize($path));
+        $response->headers->set('Content-Length', (string) $metadata['fileSize']);
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->setPublic();
 
@@ -65,7 +66,7 @@ final class Cache
         $response->setExpires(new \DateTimeImmutable()->modify("+$this->ttl seconds"));
         $response->setLastModified($lastModified);
         $response->setEtag(
-            md5($path . ':' . $this->storage->fileSize($path) . ':' . $lastModified->getTimestamp()),
+            md5($path . ':' . $metadata['fileSize'] . ':' . $lastModified->getTimestamp()),
         );
         $response->isNotModified($request);
 
