@@ -15,6 +15,7 @@ namespace BaBeuloula\CdnPhp\Tests\Processor;
 
 use BaBeuloula\CdnPhp\Dto\QueryParams;
 use BaBeuloula\CdnPhp\Flysystem\Adapter\UrlFilesystemAdapter;
+use BaBeuloula\CdnPhp\Processor\GlideEncoder;
 use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Tests\TestCase;
 use League\Flysystem\Config;
@@ -257,5 +258,51 @@ class ImageProcessorTest extends TestCase
         static::assertGreaterThan(1, $imagick->getNumberImages(), 'Animated WebP must preserve all frames');
         static::assertSame('WEBP', $imagick->getImageFormat());
         $imagick->clear();
+    }
+
+    #[Test]
+    public function processedImageComesWithItsDominantColor(): void
+    {
+        /** @var ImageProcessor $imageProcessor */
+        $imageProcessor = $this->getContainer(ImageProcessor::class);
+
+        $processed = $imageProcessor->processImage('image.jpg', QueryParams::fromArray(['w' => 50]), outputAvif: true);
+
+        $decoded = new \Imagick();
+        $decoded->readImageBlob($processed->content);
+        static::assertSame('AVIF', $decoded->getImageFormat());
+        static::assertSame(50, $decoded->getImageWidth());
+        static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', (string) $processed->dominantColor);
+    }
+
+    #[Test]
+    public function animatedImageComesWithItsDominantColor(): void
+    {
+        /** @var FilesystemAdapter $adapter */
+        $adapter = $this->getContainer(FilesystemAdapter::class);
+        $adapter->write(static::TEST_GIF_FILENAME, static::getTestAnimatedGifContent(), new Config());
+
+        /** @var ImageProcessor $imageProcessor */
+        $imageProcessor = $this->getContainer(ImageProcessor::class);
+
+        $processed = $imageProcessor->processImage(static::TEST_GIF_FILENAME, QueryParams::fromArray([]));
+
+        static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', (string) $processed->dominantColor);
+    }
+
+    #[Test]
+    public function encoderComputesTheColorOnTheDecodedImageAndSetsTheAvifSpeed(): void
+    {
+        $image = new \Imagick();
+        $image->newImage(4, 4, new \ImagickPixel('#ff0000'));
+        $image->setImageFormat('png');
+        $intervention = new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Imagick\Driver())->decodeBinary($image->getImageBlob());
+
+        $encoder = new GlideEncoder(9);
+        $encoded = $encoder->setParams(['fm' => 'avif', 'q' => 50])->run($intervention);
+
+        static::assertSame('#ff0000', $encoder->dominantColor());
+        static::assertSame('9', $intervention->core()->native()->getOption('heic:speed'));
+        static::assertSame('image/avif', $encoded->mimetype());
     }
 }

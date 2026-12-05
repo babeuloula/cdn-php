@@ -125,6 +125,8 @@ JPEG_COMPRESSION=75
 # WebP is capped at 95: ImageMagick switches to lossless WebP at 100, which is several times heavier than JPEG
 WEBP_COMPRESSION=75
 AVIF_COMPRESSION=85
+# AVIF encoder speed, 0 (slowest) to 9 (fastest); default 8
+AVIF_SPEED=8
 # Serve AVIF / WebP to browsers that announce them in the Accept header
 AVIF_ENABLED=true
 WEBP_ENABLED=true

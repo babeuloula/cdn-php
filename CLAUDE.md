@@ -79,6 +79,7 @@ The app is configured entirely via environment variables (see `.env`):
 | `STORAGE_DRIVER`                                                          | `local` or `s3`                                                                |
 | `S3_BUCKET`, `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | S3 config                                                                      |
 | `AVIF_COMPRESSION`                                                        | AVIF quality (1–100), default 85                                               |
+| `AVIF_SPEED`                                                              | AVIF encoder speed (0–9), default 8 (~3× faster than libheif's default)         |
 | `JPEG_COMPRESSION`                                                        | JPEG quality (1–100), default 75                                               |
 | `WEBP_COMPRESSION`                                                        | WebP quality (1–95), default 75; capped at 95 because 100 means lossless WebP  |
 | `AVIF_ENABLED`                                                            | `true`/`false` — enable AVIF output when browser supports it (default: `true`) |
@@ -104,7 +105,7 @@ In production, secrets are pulled from AWS SSM Parameter Store (see `serverless.
 ## Deployment
 
 Deployed to AWS Lambda (PHP 8.5 FPM, Bref framework) with:
-- 2048 MB memory, 28-second timeout
+- 3008 MB memory (more CPU for ImageMagick), 28-second timeout
 - Imagick Lambda layer
 - Warm-up ping every 5 minutes via EventBridge
 - Text files (CSS, JS, JSON, XML, SVG… > 1 KB) gzipped by `Cache`; no API Gateway `minimumCompressionSize` (it would gzip images too)

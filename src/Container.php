@@ -297,6 +297,7 @@ final class Container
                 $this->get(self::KEY_JPEG_COMPRESSION),
                 $this->get(self::KEY_AVIF_COMPRESSION),
                 $this->get(self::KEY_WEBP_COMPRESSION),
+                (int) ($this->getEnv('AVIF_SPEED') ?? '8'),
             ),
         );
     }

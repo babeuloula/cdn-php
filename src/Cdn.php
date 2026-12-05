@@ -221,16 +221,15 @@ final class Cdn
         string $cachedPath,
     ): StoredFile|Response {
         try {
-            $processedImage = $this->imageProcessor->process(
+            $processed = $this->imageProcessor->processImage(
                 $originalPath,
                 $decoder->getParams(),
                 $supportAvif,
                 $supportWebp,
             );
-            $dominantColor = $this->imageProcessor->extractDominantColor($processedImage);
-            $this->storage->save($cachedPath, $processedImage, $dominantColor);
+            $this->storage->save($cachedPath, $processed->content, $processed->dominantColor);
 
-            return new StoredFile($processedImage, time(), $dominantColor);
+            return new StoredFile($processed->content, time(), $processed->dominantColor);
         } catch (CdnException $e) {
             return $this->errorResponse($e);
         } catch (\Throwable $e) {
