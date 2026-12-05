@@ -21,6 +21,7 @@ use BaBeuloula\CdnPhp\Processor\ImageProcessor;
 use BaBeuloula\CdnPhp\Processor\StaticAssetProcessor;
 use BaBeuloula\CdnPhp\Security\SsrfValidator;
 use BaBeuloula\CdnPhp\Security\UrlSigner;
+use BaBeuloula\CdnPhp\Source\SourceRegistry;
 use BaBeuloula\CdnPhp\Storage\Storage;
 use Bref\Logger\StderrLogger as BrefLogger;
 use League\Flysystem\AwsS3V3\AwsS3V3Adapter;
@@ -55,8 +56,8 @@ final class Container
 
     public function boot(): void
     {
-        $this->bootDomains();
         $this->bootLogger();
+        $this->bootDomains();
         $this->bootHttpFetcher();
         $this->bootStorage();
         $this->bootImageProcessor();
@@ -127,24 +128,32 @@ final class Container
 
     private function bootDomains(): void
     {
-        $domainsAliases = [];
-        foreach (explode(',', $this->getEnv('DOMAINS_ALIASES') ?? '') as $domain) {
-            $domain = trim($domain);
-            if ('' === $domain) {
-                continue;
-            }
+        $registry = $this->buildSourceRegistry();
 
-            $parts = explode('=', $domain, 2);
-            if (2 !== \count($parts)) {
-                throw new \InvalidArgumentException("Domain alias '{$domain}' must use the format 'alias=domain'.");
-            }
+        $this->add(SourceRegistry::class, $registry);
+        $this->add(self::KEY_DOMAINS_ALIASES, $registry->aliases());
+        $this->add(self::KEY_ALLOWED_DOMAINS, $registry->allowedDomains());
+    }
 
-            $domainsAliases[trim($parts[1])] = trim($parts[0]);
+    private function buildSourceRegistry(): SourceRegistry
+    {
+        $sources = trim($this->getEnv('SOURCES') ?? '');
+        if ('' !== $sources) {
+            return SourceRegistry::fromString($sources);
         }
-        $this->add(self::KEY_DOMAINS_ALIASES, $domainsAliases);
 
-        $allowedDomains = array_map(trim(...), explode(',', $this->getEnv('ALLOWED_DOMAINS') ?? ''));
-        $this->add(self::KEY_ALLOWED_DOMAINS, array_values(array_filter($allowedDomains, static fn (string $domain) => '' !== $domain)));
+        $registry = SourceRegistry::fromLegacy(
+            $this->getEnv('ALLOWED_DOMAINS') ?? '',
+            $this->getEnv('DOMAINS_ALIASES') ?? '',
+        );
+
+        if ([] !== $registry->allowedDomains()) {
+            /** @var LoggerInterface $logger */
+            $logger = $this->get(LoggerInterface::class);
+            $logger->notice('ALLOWED_DOMAINS and DOMAINS_ALIASES are deprecated, use SOURCES instead.');
+        }
+
+        return $registry;
     }
 
     private function bootHttpFetcher(): void
