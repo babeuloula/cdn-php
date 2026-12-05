@@ -101,11 +101,14 @@ final class ImageProcessor
         return $server->getApi()->run($this->adapter->read($path), $glideParams);
     }
 
-    public function extractDominantColor(string $path): ?string
+    /**
+     * @param string $image encoded image (use the processed image: it is much smaller than the original)
+     */
+    public function extractDominantColor(string $image): ?string
     {
         try {
             $imagick = new \Imagick();
-            $imagick->readImageBlob($this->adapter->read($path));
+            $imagick->readImageBlob($image);
             $imagick->resizeImage(1, 1, \Imagick::FILTER_LANCZOS, 1);
             $pixel = $imagick->getImagePixelColor(0, 0);
             $color = $pixel->getColor();

@@ -221,19 +221,19 @@ class ImageProcessorTest extends TestCase
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        $color = $imageProcessor->extractDominantColor(static::TEST_FILENAME);
+        $color = $imageProcessor->extractDominantColor(static::getTestImageContent());
 
         static::assertNotNull($color);
         static::assertMatchesRegularExpression('/^#[0-9a-f]{6}$/', $color);
     }
 
     #[Test]
-    public function extractDominantColorReturnsNullForNonExistentFile(): void
+    public function extractDominantColorReturnsNullForAnInvalidImage(): void
     {
         /** @var ImageProcessor $imageProcessor */
         $imageProcessor = $this->getContainer(ImageProcessor::class);
 
-        static::assertNull($imageProcessor->extractDominantColor('nonexistent.jpg'));
+        static::assertNull($imageProcessor->extractDominantColor('not-an-image'));
     }
 
     #[Test]

@@ -188,7 +188,7 @@ final class Cdn
             );
             $this->storage->save($cachedPath, $processedImage);
 
-            $dominantColor = $this->imageProcessor->extractDominantColor($originalPath);
+            $dominantColor = $this->imageProcessor->extractDominantColor($processedImage);
             if (null !== $dominantColor) {
                 $this->storage->save($cachedPath . '.color', $dominantColor);
             }
