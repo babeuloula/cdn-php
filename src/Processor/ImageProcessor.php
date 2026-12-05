@@ -68,7 +68,8 @@ final class ImageProcessor
                 'cache' => new Filesystem($this->adapter),
                 'cache_path_prefix' => \dirname($path, 2) . '/cache',
                 'watermarks' => new Filesystem($this->urlFilesystemAdapter),
-                'driver' => 'imagick',
+                // Metadata (EXIF, comments) is stripped by the encoder; ICC profiles are kept
+                'driver' => ['driver' => 'imagick', 'strip' => true],
             ],
         );
 
@@ -93,10 +94,7 @@ final class ImageProcessor
             ]
         );
 
-        $cachePath = $server->makeImage(basename($path), $glideParams);
-        $this->stripExif($cachePath);
-
-        return $cachePath;
+        return $server->makeImage(basename($path), $glideParams);
     }
 
     public function extractDominantColor(string $path): ?string
@@ -112,20 +110,6 @@ final class ImageProcessor
             return \sprintf('#%02x%02x%02x', $color['r'], $color['g'], $color['b']);
         } catch (\Throwable) {
             return null;
-        }
-    }
-
-    private function stripExif(string $path): void
-    {
-        try {
-            $content = $this->adapter->read($path);
-            $imagick = new \Imagick();
-            $imagick->readImageBlob($content);
-            $imagick->stripImage();
-            $this->adapter->write($path, $imagick->getImagesBlob(), new Config());
-            $imagick->clear();
-        } catch (\Throwable) {
-            // Non-blocking: EXIF stripping failure must not prevent serving the image
         }
     }
 
