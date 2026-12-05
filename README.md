@@ -272,6 +272,10 @@ The signature covers the **source URL** (the image/asset origin, without CDN par
 HMAC-SHA256( "<source_url>:<expires>", SIGNATURE_SECRET )
 ```
 
+`<source_url>` is the URL **as the CDN resolves it** from the request path: always `https://`, without a leading `www.`, with an alias replaced by its target (`/_img_/photo.jpg` with `SOURCES=img=example.com/media` → `https://example.com/media/photo.jpg`) and with the path exactly as sent (percent-encoded). The resize parameters (`w`, `h`, `fm`…) are not signed.
+
+Tip: round `expires` to a fixed window (e.g. the end of the next hour) instead of `time() + $ttl`, so the signed URL stays the same for a while and caches in front of the CDN can serve it. The Symfony bundle does this.
+
 **PHP helper (in your application backend):**
 
 ```php
@@ -281,8 +285,10 @@ function cdnUrl(
     int    $ttl = 3600,
     array  $params = [],
 ): string {
-    $expires = time() + $ttl;
-    $sig     = hash_hmac('sha256', $sourceUrl . ':' . $expires, $_ENV['SIGNATURE_SECRET']);
+    // Same normalisation as the CDN: https://, no leading "www."
+    $sourceUrl = 'https://' . preg_replace(['#^https?://#i', '#^www\.#i'], '', $sourceUrl);
+    $expires   = (intdiv(time(), $ttl) + 2) * $ttl; // stable for a whole $ttl window, valid for at least $ttl
+    $sig       = hash_hmac('sha256', $sourceUrl . ':' . $expires, $_ENV['SIGNATURE_SECRET']);
 
     return $cdnBase . '/' . $sourceUrl . '?' . http_build_query(
         array_merge($params, ['expires' => $expires, 'sig' => $sig])
@@ -322,6 +328,14 @@ https://cdn.mysite.com/https://www.mysite.com/uploads/photo.jpg
 | `expires` timestamp is in the past | `410 Gone`      |
 
 > **Important:** `SIGNATURE_SECRET` must be kept server-side only. Never expose it in front-end code or public repositories.
+
+**On AWS (serverless.yml):** `SIGNATURE_SECRET` is not wired by default, so signing is disabled on the Lambda. To enable it, create a SecureString SSM parameter (e.g. `/cdn-php/prod/signature-secret`) and add it to the function environment, either resolved at deploy time:
+
+```yaml
+SIGNATURE_SECRET: ${ssm:/cdn-php/${sls:stage}/signature-secret}
+```
+
+or read when the Lambda starts (`bref-ssm:/cdn-php/${sls:stage}/signature-secret`, see [Sources](#sources-allowed-domains-and-aliases) for the `bref/secrets-loader` and IAM setup). Deploy only once the parameter exists: a missing parameter makes the deployment (or the cold start) fail.
 
 ### Compression (GZIP)
 
