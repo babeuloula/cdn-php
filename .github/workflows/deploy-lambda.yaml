@@ -12,8 +12,20 @@ permissions:
     contents: read
 
 jobs:
+    # The same checks as on pull requests (tests, static analysis, composer audit) must pass before deploying
+    code-quality:
+        uses: ./.github/workflows/code-quality.yaml
+
     deploy-lambda:
+        needs: [code-quality]
+
+        # Only a tag or main can reach production, never an unreviewed branch run by hand
+        if: github.ref_type == 'tag' || github.ref == 'refs/heads/main'
+
         runs-on: ubuntu-latest
+
+        # Holds BREF_TOKEN; its protection rules (allowed refs, reviewers) are set in the repository settings
+        environment: production
 
         timeout-minutes: 15
 
