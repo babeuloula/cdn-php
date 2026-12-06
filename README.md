@@ -108,10 +108,14 @@ STORAGE_PATH=/var/task/.cache/driver/local
 
 # S3 storage configuration (if STORAGE_DRIVER=s3)
 S3_BUCKET=my-bucket
-S3_ENDPOINT=https://s3.amazonaws.com
-S3_REGION=fr-par
+S3_REGION=eu-west-3
+# S3-compatible storage (Scaleway, MinIO…): endpoint and keys. On Amazon S3, leave them empty: the SDK finds the
+# endpoint from the region and uses the credentials of the Lambda role (see serverless.yml, provider.iam).
+S3_ENDPOINT=https://s3.fr-par.scw.cloud
 S3_ACCESS_KEY=your-access-key
 S3_SECRET_KEY=your-secret-key
+# 1 for path-style URLs (S3-compatible storages), 0 on Amazon S3
+S3_PATH_STYLE_ENDPOINT=1
 
 # Cache (in seconds)
 CACHE_TTL=31536000

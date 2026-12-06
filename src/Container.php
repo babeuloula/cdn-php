@@ -201,18 +201,8 @@ final class Container
         $s3Client = null;
         switch ($this->get(self::KEY_STORAGE_DRIVER)) {
             case 's3':
-                $s3Client = new S3Client(
-                    [
-                        'version' => $this->getEnv('S3_VERSION', 'latest'),
-                        'region' => $this->getEnv('S3_REGION'),
-                        'endpoint' => $this->getEnv('S3_ENDPOINT'),
-                        'use_path_style_endpoint' => 1 === ((int) $this->getEnv('S3_PATH_STYLE_ENDPOINT', '1')),
-                        'credentials' => [
-                            'key' => $this->getEnv('S3_ACCESS_KEY'),
-                            'secret' => $this->getEnv('S3_SECRET_KEY'),
-                        ],
-                    ],
-                );
+                $s3Client = new S3Client($this->s3ClientConfig());
+                $this->add(S3Client::class, $s3Client);
 
                 $this->add(
                     FilesystemAdapter::class,
@@ -256,6 +246,33 @@ final class Container
                 $this->getEnv('S3_BUCKET') ?? '',
             ),
         );
+    }
+
+    /**
+     * S3_ENDPOINT and the access keys are optional: on Amazon S3, the SDK finds the endpoint from the region and the
+     * credentials of the Lambda role, so no key has to be stored.
+     *
+     * @return array<string, mixed>
+     */
+    private function s3ClientConfig(): array
+    {
+        $config = [
+            'version' => $this->getEnv('S3_VERSION', 'latest'),
+            'region' => $this->getEnv('S3_REGION'),
+            'use_path_style_endpoint' => 1 === ((int) $this->getEnv('S3_PATH_STYLE_ENDPOINT', '1')),
+        ];
+
+        $endpoint = $this->getEnv('S3_ENDPOINT') ?? '';
+        if ('' !== $endpoint) {
+            $config['endpoint'] = $endpoint;
+        }
+
+        $accessKey = $this->getEnv('S3_ACCESS_KEY') ?? '';
+        if ('' !== $accessKey) {
+            $config['credentials'] = ['key' => $accessKey, 'secret' => $this->getEnv('S3_SECRET_KEY') ?? ''];
+        }
+
+        return $config;
     }
 
     private function bootCache(): void

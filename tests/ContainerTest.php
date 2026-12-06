@@ -13,6 +13,7 @@ declare(strict_types=1);
 
 namespace BaBeuloula\CdnPhp\Tests;
 
+use Aws\S3\S3Client;
 use BaBeuloula\CdnPhp\Container;
 use BaBeuloula\CdnPhp\Http\HttpFetcher;
 use League\Flysystem\FilesystemAdapter;
@@ -74,6 +75,49 @@ class ContainerTest extends TestCase
 
         static::assertSame(['example.com', 'assets.example.org'], $container->get('allowed_domains'));
         static::assertSame(['ex' => 'example.com/secret'], $container->get('domains_aliases'));
+    }
+
+    #[Test]
+    public function s3WithoutEndpointNorKeysUsesAmazonS3AndTheLambdaRole(): void
+    {
+        $_ENV['STORAGE_DRIVER'] = 's3';
+        $_ENV['S3_REGION'] = 'eu-west-3';
+        $_ENV['S3_ENDPOINT'] = '';
+        $_ENV['S3_ACCESS_KEY'] = '';
+        $_ENV['S3_PATH_STYLE_ENDPOINT'] = '0';
+        // What Lambda provides to the function
+        $_SERVER['AWS_ACCESS_KEY_ID'] = 'ASIA-role';
+        $_SERVER['AWS_SECRET_ACCESS_KEY'] = 'role-secret';
+        putenv('AWS_ACCESS_KEY_ID=ASIA-role');
+        putenv('AWS_SECRET_ACCESS_KEY=role-secret');
+
+        try {
+            /** @var S3Client $client */
+            $client = $this->bootContainer()->get(S3Client::class);
+
+            static::assertSame('s3.eu-west-3.amazonaws.com', $client->getEndpoint()->getHost());
+            static::assertSame('ASIA-role', $client->getCredentials()->wait()->getAccessKeyId());
+        } finally {
+            putenv('AWS_ACCESS_KEY_ID');
+            putenv('AWS_SECRET_ACCESS_KEY');
+            unset($_SERVER['AWS_ACCESS_KEY_ID'], $_SERVER['AWS_SECRET_ACCESS_KEY']);
+        }
+    }
+
+    #[Test]
+    public function s3CompatibleStorageUsesItsEndpointAndKeys(): void
+    {
+        $_ENV['STORAGE_DRIVER'] = 's3';
+        $_ENV['S3_REGION'] = 'fr-par';
+        $_ENV['S3_ENDPOINT'] = 'https://s3.fr-par.scw.cloud';
+        $_ENV['S3_ACCESS_KEY'] = 'scw-key';
+        $_ENV['S3_SECRET_KEY'] = 'scw-secret';
+
+        /** @var S3Client $client */
+        $client = $this->bootContainer()->get(S3Client::class);
+
+        static::assertSame('s3.fr-par.scw.cloud', $client->getEndpoint()->getHost());
+        static::assertSame('scw-key', $client->getCredentials()->wait()->getAccessKeyId());
     }
 
     private function bootContainer(): Container
