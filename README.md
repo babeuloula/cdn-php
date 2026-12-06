@@ -62,6 +62,39 @@ make build
 
 The build is available in: `build/latest.zip`.
 
+## Performance
+
+Measured on 2026-12-06 with `cdn-test.babeuloula.fr` (dev stage, HTTP API, Cloudflare in front with the same rules as production) and compared with the production as it was (0.14.0). Source image: a 2000×550 JPEG (166 KB) for the dev stage, a PNG for production. **Lambda** times come from the `REPORT` lines of CloudWatch (time spent in the function); **client** times are the time to first byte measured from France, so they include the network and API Gateway. Medians, p90 in parentheses.
+
+**Lambda duration**
+
+| Request | 0.14.0: PHP-FPM, Scaleway, 2048 MB | Persistent runtime, 3008 MB, Scaleway | Persistent runtime, 3008 MB, Amazon S3 (same region) |
+|---|---|---|---|
+| Variant already stored | 81 ms (137) | 70 ms (117) | **28 ms (32)** |
+| First processing, JPEG ~400 px | | 484 ms (759) | 126 ms (131) |
+| First processing, JPEG ~1200 px | | 375 ms (555) | 154 ms (164) |
+| First processing, WebP ~400 px | | 155 ms (331) | 140 ms (145) |
+| First processing, WebP ~1200 px | | 216 ms (346) | 210 ms (222) |
+| First processing, AVIF ~400 px | | 175 ms (458) | 141 ms (143) |
+| First processing, AVIF ~1200 px | | 232 ms (250) | 246 ms (253) |
+
+"First processing" means the original is already stored and the variant is not: the image is read from storage, processed, encoded and stored. The first request of an image also downloads the original from its source.
+
+**Seen from a browser**
+
+| Request | 0.14.0 (REST API) | Persistent runtime, Amazon S3 (HTTP API) |
+|---|---|---|
+| Cloudflare cache hit | ~115 ms | ~115 ms |
+| Cloudflare miss, variant already stored | 272 ms (341) | 195 ms (210) |
+
+**What makes the difference**
+
+- Amazon S3 in the Lambda region instead of an S3-compatible storage reached over the Internet: each storage request takes a few milliseconds instead of tens.
+- One storage request per stored variant (content, size, date and dominant color together) instead of four.
+- The Bref function runtime keeps the process, the S3 client and its connection between invocations (`BREF_LOOP_MAX`): one cold start (~580 ms) per 250 invocations instead of a new PHP request each time; memory stays flat (~150 MB).
+- More CPU (3008 MB), a faster AVIF encoder (`AVIF_SPEED`), the dominant color computed before encoding.
+- The HTTP API adds less latency than the REST API, and Cloudflare's Smart Tiered Cache sends fewer requests to the Lambda.
+
 ## Caching Layer
 
 To avoid invoking the Lambda on every request, you can add an external caching layer (e.g. Cloudflare) in front of your CDN.
