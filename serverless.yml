@@ -17,11 +17,14 @@ params:
         app_debug: 0
         log_level: info
         sources: ${ssm:/cdn-php/prod/sources}
+        # Amazon S3 in the Lambda region, reached with the Lambda role (no endpoint, no keys). The former Scaleway
+        # parameters (/cdn-php/prod/s3-endpoint, s3-region, s3-access-key, s3-secret-key) are kept for a rollback.
         s3_bucket: ${ssm:/cdn-php/prod/s3-bucket}
-        s3_endpoint: ${ssm:/cdn-php/prod/s3-endpoint}
-        s3_region: ${ssm:/cdn-php/prod/s3-region}
-        s3_access_key: ${ssm:/cdn-php/prod/s3-access-key}
-        s3_secret_key: ${ssm:/cdn-php/prod/s3-secret-key}
+        s3_endpoint: ''
+        s3_region: ${aws:region}
+        s3_access_key: ''
+        s3_secret_key: ''
+        s3_path_style: 0
         avif_enabled: ${ssm:/cdn-php/prod/avif-enabled}
         webp_enabled: ${ssm:/cdn-php/prod/webp-enabled}
         jpeg_compression: ${ssm:/cdn-php/prod/jpeg-compression}
