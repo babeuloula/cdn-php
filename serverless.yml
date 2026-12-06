@@ -10,6 +10,8 @@ params:
         # Maximum simultaneous executions: caps the cost of a flood of uncached variants and keeps
         # the rest of the account's concurrency available (peak observed in prod: ~45)
         reserved_concurrency: 200
+        # Path-style URLs (https://endpoint/bucket/key) for S3-compatible storages; 0 on Amazon S3
+        s3_path_style: 1
 
     prod:
         app_debug: 0
@@ -33,11 +35,13 @@ params:
         app_debug: 1
         log_level: debug
         sources: ${ssm:/cdn-php/dev/sources}
+        # Amazon S3 in the Lambda region, reached with the Lambda role (no endpoint, no keys)
         s3_bucket: ${ssm:/cdn-php/dev/s3-bucket}
-        s3_endpoint: ${ssm:/cdn-php/dev/s3-endpoint}
-        s3_region: ${ssm:/cdn-php/dev/s3-region}
-        s3_access_key: ${ssm:/cdn-php/dev/s3-access-key}
-        s3_secret_key: ${ssm:/cdn-php/dev/s3-secret-key}
+        s3_endpoint: ''
+        s3_region: ${aws:region}
+        s3_access_key: ''
+        s3_secret_key: ''
+        s3_path_style: 0
         avif_enabled: ${ssm:/cdn-php/dev/avif-enabled}
         webp_enabled: ${ssm:/cdn-php/dev/webp-enabled}
         jpeg_compression: ${ssm:/cdn-php/dev/jpeg-compression}
@@ -53,6 +57,21 @@ provider:
         binaryMediaTypes:
             - '*/*'
         # No minimumCompressionSize: API Gateway would also gzip images (already compressed). CDN PHP gzips text itself.
+    iam:
+        role:
+            statements:
+                # Storage on Amazon S3: the Lambda role gives access to the bucket, no access key is needed
+                -   Effect: Allow
+                    Action:
+                        - s3:GetObject
+                        - s3:PutObject
+                        - s3:PutObjectAcl
+                        - s3:DeleteObject
+                    Resource: 'arn:aws:s3:::${param:s3_bucket}/*'
+                -   Effect: Allow
+                    # Without it, a missing object answers 403 instead of 404
+                    Action: s3:ListBucket
+                    Resource: 'arn:aws:s3:::${param:s3_bucket}'
     environment:
         BREF_BINARY_RESPONSES: '1'
         # ImageMagick security policy (allowed formats, resource limits): config/imagemagick/policy.xml
@@ -96,7 +115,7 @@ functions:
             APP_DEBUG: ${param:app_debug}
             CACHE_TTL: ${param:cache_ttl}
             STORAGE_DRIVER: ${param:storage_driver}
-            S3_PATH_STYLE_ENDPOINT: 1
+            S3_PATH_STYLE_ENDPOINT: ${param:s3_path_style}
             SOURCES: ${param:sources}
             S3_BUCKET: ${param:s3_bucket}
             S3_ENDPOINT: ${param:s3_endpoint}
