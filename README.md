@@ -5,6 +5,12 @@
 This project is a lightweight CDN built with PHP.
 It supports fetching, optimizing, caching, and serving images and static assets dynamically while ensuring high flexibility and efficiency.
 
+**Fast:** on AWS Lambda with Amazon S3, an image that was already processed is served in **28 ms** of Lambda time (median), and a new size or format of an image is processed in **126 to 246 ms** (JPEG, WebP or AVIF). Behind Cloudflare, cached images never reach the Lambda. See [Performance](#performance) for the method and the full figures.
+
+| Median Lambda time | Image already processed | New variant (JPEG / WebP / AVIF, ~400–1200 px) |
+|---|---|---|
+| CDN PHP on Amazon S3 | **28 ms** | **126–246 ms** |
+
 ## Features
 
 - **Domain Restriction:** Only sources listed in `SOURCES` can be fetched; aliases hide the origin domain and path (see [Sources](#sources-allowed-domains-and-aliases)).
