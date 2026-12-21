@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "035d521c7d3956797c847d7e475dee02",
+    "content-hash": "7602c24c3193f17d36183e86ed3e674f",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -159,16 +159,16 @@
         },
         {
             "name": "bref/bref",
-            "version": "3.0.17",
+            "version": "3.0.18",
             "source": {
                 "type": "git",
                 "url": "https://github.com/brefphp/bref.git",
-                "reference": "01f224a3e2abed75a14a1d80563400631f89e3aa"
+                "reference": "6b19b19215a0e66e8ca27e872f14545020fb9017"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/brefphp/bref/zipball/01f224a3e2abed75a14a1d80563400631f89e3aa",
-                "reference": "01f224a3e2abed75a14a1d80563400631f89e3aa",
+                "url": "https://api.github.com/repos/brefphp/bref/zipball/6b19b19215a0e66e8ca27e872f14545020fb9017",
+                "reference": "6b19b19215a0e66e8ca27e872f14545020fb9017",
                 "shasum": ""
             },
             "require": {
@@ -220,7 +220,7 @@
             ],
             "support": {
                 "issues": "https://github.com/brefphp/bref/issues",
-                "source": "https://github.com/brefphp/bref/tree/3.0.17"
+                "source": "https://github.com/brefphp/bref/tree/3.0.18"
             },
             "funding": [
                 {
@@ -232,7 +232,7 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-11-19T14:53:34+00:00"
+            "time": "2026-12-17T14:46:26+00:00"
         },
         {
             "name": "bref/extra-php-extensions",

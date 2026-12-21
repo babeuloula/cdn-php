@@ -5,7 +5,7 @@
     "require": {
         "php": ">=8.5",
         "ext-imagick": "*",
-        "bref/bref": "^3.0.17",
+        "bref/bref": "^3.0.18",
         "bref/extra-php-extensions": "^3.0",
         "bref/logger": "^3.0",
         "league/flysystem": "^3.36",
